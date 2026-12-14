@@ -42,6 +42,15 @@ end = inner.index('<div class="coach-card">')
 inner = inner[:start] + '<div id="taskList"></div>\n\n                ' + inner[end:]
 inner = must_replace(inner, '<b>82</b><span>较上周 +7 · 3 个薄弱点</span>', '<b id="mockBest">82</b><span id="mockDelta">较上周 +7 · 3 个薄弱点</span>', label="mockBanner")
 
+# 2.6 今日页平板双栏：任务列在左，教练卡与模考在右
+i1 = inner.index('<div class="section-head"><h3>今日 3 件事</h3>')
+inner = inner[:i1] + '<div class="today-grid"><div class="today-main">' + inner[i1:]
+i2 = inner.index('<div id="taskList"></div>') + len('<div id="taskList"></div>')
+inner = inner[:i2] + '</div><div class="today-side">' + inner[i2:]
+i3 = inner.index('<button class="mock-banner" data-go="mock">')
+i4 = inner.index('</button>', i3) + len('</button>')
+inner = inner[:i4] + '</div></div>' + inner[i4:]
+
 # 2.5 学习起始页（默认入口）与导航
 inner = must_replace(inner, '<section class="screen active" data-screen="today">', '<section class="screen" data-screen="today">', label="todayInactive")
 start_screen = '''<section class="screen active" data-screen="start">

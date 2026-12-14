@@ -464,3 +464,28 @@ button.search em{margin-left:auto}
   .push-head{width:100%;max-width:600px;margin:0 auto}
   .diag-wrap{width:100%;max-width:600px;margin:0 auto}
 }
+
+/* ===== 今日页双栏与图谱缩放 ===== */
+.today-side .coach-card{margin-top:13px}
+@media (min-width:700px) and (min-height:480px){
+  .today-grid{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:14px 24px;align-items:start}
+  .today-main,.today-side{min-width:0}
+  .today-main .task{padding:13px 13px}
+  .today-side .coach-card{margin-top:0}
+  .coach-card p{line-height:1.7}
+  .screen[data-screen="map"] .scroll>*{max-width:640px}
+  .map-wrap{width:350px;zoom:1.22;margin:2px auto 0}
+  .map-summary .stat-chip{padding:10px 12px}
+  .stat-chip b{font-size:17px}
+  .stat-chip span{font-size:11px}
+  .node-detail{padding:17px 17px 15px}
+  .nd-top h3{font-size:21px}
+  .nd-evidence{font-size:12.4px}
+  .nd-primary{font-size:13.4px}
+  .mock-stats .mstat b{font-size:17px}
+}
+@media (min-width:1024px) and (min-height:600px){
+  .screen[data-screen="map"] .scroll>*{max-width:720px}
+  .map-wrap{width:350px;zoom:1.42}
+  .today-grid{gap:16px 30px}
+}
