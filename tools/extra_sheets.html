@@ -1,0 +1,310 @@
+<!-- ===== sheet: clarify ===== -->
+          <div class="sheet" id="sheet-clarify">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Explore · 明确范围</div><h2>先聊 3 个问题</h2><p>借鉴 LearnHarness 的探索方法：先探测目标与已有理解，再按依赖规划脉络。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="cl-dots" id="clarifyDots"></div>
+              <div id="clarifyBody"></div>
+              <div class="sheet-btns" id="clarifyBtns" style="margin-top:12px">
+                <button class="btn btn-soft" id="clarifyBack">上一步</button>
+                <button class="btn" id="clarifyNext">下一步</button>
+              </div>
+              <p class="sheet-note" id="clarifyNote">回答只用于生成本条学习脉络，随时可以在起始页换个方向重来。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: node ===== -->
+          <div class="sheet" id="sheet-node">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div id="nodeBody"></div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: knowledge base ===== -->
+          <div class="sheet" id="sheet-kb">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Knowledge Base</div><h2>知识库</h2><p>学习脉络推进时沉淀下来的命题、概念、易错点与问答；后续课堂与规划会读取它。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="chips kb-chips" id="kbChips"></div>
+              <div class="kb-list" id="kbList"></div>
+              <div class="sheet-btns" style="margin-top:11px"><button class="btn" data-close>关闭</button></div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: web search ===== -->
+          <div class="sheet" id="sheet-web">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Web Research</div><h2>网络检索</h2><p>输入主题检索公开网页，挑一篇抓取正文，直接进入资料库消化。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="search-row">
+                <input class="input" id="webQuery" type="search" autocomplete="off" autocapitalize="off" placeholder="如：贝叶斯公式 直觉">
+                <button class="btn btn-search" id="btnWebSearch">检索</button>
+              </div>
+              <div class="model-chips" id="webQuick">
+                <button type="button" class="model-chip" data-web-quick="贝叶斯公式">贝叶斯公式</button>
+                <button type="button" class="model-chip" data-web-quick="全概率公式">全概率公式</button>
+                <button type="button" class="model-chip" data-web-quick="条件概率">条件概率</button>
+              </div>
+              <div class="status-line" id="webStatus"></div>
+              <div class="web-results" id="webResults"></div>
+              <div class="or-line"><span>或粘贴链接直接抓取</span></div>
+              <div class="search-row">
+                <input class="input" id="webUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+                <button class="btn btn-soft btn-search" id="btnWebUrl">抓取</button>
+              </div>
+              <p class="sheet-note">检索结果来自必应公开页面；抓取的是网页正文，保存后会进入资料库并自动消化。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: ai generate ===== -->
+          <div class="sheet" id="sheet-ai">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">AI Generate</div><h2>AI 生成资料</h2><p>用已配置的外部模型按主题生成一份学习材料，保存后自动切卡与排入复习。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="field">
+                <label for="aiTopic">学习主题</label>
+                <input class="input" id="aiTopic" type="text" autocomplete="off" placeholder="如：贝叶斯公式的直觉与应用">
+              </div>
+              <div class="field">
+                <label>生成形式</label>
+                <div class="model-chips" id="aiStyle">
+                  <button type="button" class="model-chip active" data-ai-style="速通讲义">速通讲义</button>
+                  <button type="button" class="model-chip" data-ai-style="例题精讲">例题精讲</button>
+                  <button type="button" class="model-chip" data-ai-style="概念对比">概念对比</button>
+                </div>
+              </div>
+              <div class="status-line" id="aiStatus"></div>
+              <div class="sheet-btns" style="margin-top:10px">
+                <button class="btn btn-soft" data-close>取消</button>
+                <button class="btn" id="btnAiGenerate">生成并加入资料库</button>
+              </div>
+              <p class="sheet-note" id="aiConfigHint">默认调用 DeepSeek Flash；可在「模型与接口」中切换其他兼容模型。生成内容仅供学习参考。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: settings / model ===== -->
+          <div class="sheet" id="sheet-settings">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Model &amp; Keys</div><h2>模型与接口</h2><p>知栈不内置任何密钥。填入自己的 API Key 即可接入 DeepSeek、OpenAI 或任意 OpenAI 兼容接口；不配置也能使用本地诊断、复习与图谱。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="field">
+                <label>服务商</label>
+                <div class="provider-row" id="providerRow" role="group" aria-label="选择模型服务商">
+                  <button type="button" class="provider-chip active" data-provider="deepseek"><b>DeepSeek</b><small>deepseek-flash</small></button>
+                  <button type="button" class="provider-chip" data-provider="openai"><b>OpenAI</b><small>gpt-4o-mini</small></button>
+                  <button type="button" class="provider-chip" data-provider="custom"><b>自定义</b><small>OpenAI 兼容</small></button>
+                </div>
+                <div class="field-hint" id="providerHint"></div>
+              </div>
+              <div class="field">
+                <label for="setBase">Base URL</label>
+                <input class="input" id="setBase" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://api.deepseek.com/v1">
+              </div>
+              <div class="field">
+                <label for="setModel">模型</label>
+                <input class="input" id="setModel" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="deepseek-flash">
+                <div class="model-chips" id="modelChips"></div>
+              </div>
+              <div class="field">
+                <label for="setKey">API Key</label>
+                <input class="input" id="setKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…">
+                <div class="field-hint" id="keyHint">未保存 · 保存后由 Android Keystore 加密，仅存于本机</div>
+                <div class="field-hint" id="keyUrlHint"><a id="keyLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">去 DeepSeek 开放平台获取 API Key ↗</a></div>
+              </div>
+              <div class="switch-row">
+                <div><b>课堂使用云端模型</b><small>开启后，圆桌与苏格拉底提问会调用上面的接口；失败自动回退本地导师</small></div>
+                <button class="switch" id="cloudChatSwitch" role="switch" aria-checked="false" aria-label="课堂使用云端模型"></button>
+              </div>
+              <div class="status-line" id="modelStatus"></div>
+              <div class="sheet-btns" style="margin-top:10px">
+                <button class="btn btn-soft" id="btnTestModel">测试连接</button>
+                <button class="btn" id="btnSaveModel">保存配置</button>
+              </div>
+              <div class="sheet-links">
+                <button class="link-btn" id="btnClearKey">清除 API Key</button>
+                <button class="link-btn" id="btnReplayOnboarding">重新查看首次引导</button>
+                <button class="link-btn" data-close>完成</button>
+              </div>
+              <p class="sheet-note" id="deviceInfo">本机信息读取中…</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: reminder ===== -->
+          <div class="sheet" id="sheet-reminder">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Reminder</div><h2>学习提醒</h2><p>在固定时间由本机系统闹钟发出一条通知，不联网、不需要账号。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="switch-row">
+                <div><b>每日提醒</b><small>每天最多一次，只提醒「今天该复习了」</small></div>
+                <button class="switch" id="remindSwitch" role="switch" aria-checked="false" aria-label="每日提醒"></button>
+              </div>
+              <div class="field">
+                <label for="remindTime">提醒时间</label>
+                <input class="input" id="remindTime" type="time" value="20:30">
+              </div>
+              <div class="status-line" id="remindStatus"></div>
+              <div class="sheet-btns" style="margin-top:10px">
+                <button class="btn btn-soft" data-close>取消</button>
+                <button class="btn" id="btnSaveReminder">保存提醒</button>
+              </div>
+              <p class="sheet-note">Android 13 及以上首次开启时会请求通知权限；之后可随时在系统设置中关闭。重启手机后提醒会自动恢复。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: export ===== -->
+          <div class="sheet" id="sheet-export">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Export &amp; Backup</div><h2>导出与备份</h2><p>数据随时可以带走。备份包含资料、进度与设置，不包含 API Key 与云端调用原文。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="import-list">
+                <button class="import-opt" data-export="report">
+                  <span class="import-ico"><svg class="ico"><use href="#i-download"/></svg></span>
+                  <div><b>导出学习报告</b><small>Markdown · 掌握度、薄弱点与今日路径</small></div>
+                  <svg class="ico"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="import-opt" data-export="backup">
+                  <span class="import-ico"><svg class="ico"><use href="#i-file"/></svg></span>
+                  <div><b>备份全部数据</b><small>JSON · 资料、进度、设置与调用记录</small></div>
+                  <svg class="ico"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="import-opt" data-export="recipe">
+                  <span class="import-ico"><svg class="ico"><use href="#i-bot"/></svg></span>
+                  <div><b>导出学习配方</b><small>JSON · 8 个 Agent 的模型、工具与预算</small></div>
+                  <svg class="ico"><use href="#i-chevron-right"/></svg>
+                </button>
+                <button class="import-opt" data-export="restore">
+                  <span class="import-ico"><svg class="ico"><use href="#i-layers"/></svg></span>
+                  <div><b>从备份恢复</b><small>选择之前导出的 JSON 备份文件</small></div>
+                  <svg class="ico"><use href="#i-chevron-right"/></svg>
+                </button>
+              </div>
+              <div class="status-line" id="exportStatus"></div>
+              <p class="sheet-note">导出与恢复都通过系统文件选择器完成，文件保存在你指定的位置。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: search ===== -->
+          <div class="sheet" id="sheet-search">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Local Search</div><h2>搜索</h2><p>只在本机资料、概念与卡片里查找，不上传任何关键词。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <input class="input" id="searchInput" type="search" autocomplete="off" placeholder="输入关键词，如「贝叶斯」「全概率」">
+              <div class="search-results" id="searchResults"></div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: mistakes ===== -->
+          <div class="sheet" id="sheet-mistakes">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Mistake Book</div><h2>错题本</h2><p>答错或评分「忘记」的卡片会留在这里，下一次复习优先出现。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div id="mistakeList"></div>
+              <div class="sheet-btns" style="margin-top:10px"><button class="btn" data-close>知道了</button></div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: content ===== -->
+          <div class="sheet" id="sheet-content">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow" id="contentKicker">Source</div><h2 id="contentTitle">原文</h2><p id="contentSub"></p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="content-box" id="contentBody"></div>
+              <div class="sheet-btns" style="margin-top:11px"><button class="btn" data-close>关闭</button></div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: link import ===== -->
+          <div class="sheet" id="sheet-link">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Web Clip</div><h2>粘贴链接抓取</h2><p>输入公开网页链接，抓取标题与正文后收入资料库。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <input class="input" id="linkInput" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…">
+              <div class="status-line" id="linkStatus"></div>
+              <div class="sheet-btns" style="margin-top:10px">
+                <button class="btn btn-soft" data-close>取消</button>
+                <button class="btn" id="btnImportLink">抓取并导入</button>
+              </div>
+              <p class="sheet-note">抓取的是公开网页正文，保存后进入资料库消化队列。</p>
+            </div>
+          </div>
+
+          <!-- ===== sheet: share-in ===== -->
+          <div class="sheet" id="sheet-sharein">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Share In</div><h2>从其他 App 分享进来</h2><p>知栈已经注册为 Android 系统分享目标。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="content-box">在浏览器、网盘或笔记 App 里选中文字 → 点「分享」→ 选择「知栈」，内容会直接进入资料库并开始本地消化。<br><br>也可以在下面点一下，打开系统分享面板，把一段示例文字分享给知栈试试。</div>
+              <div class="sheet-btns" style="margin-top:11px">
+                <button class="btn btn-soft" data-close>关闭</button>
+                <button class="btn" id="btnShareDemo">打开系统分享</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===== sheet: plan ===== -->
+          <div class="sheet" id="sheet-plan">
+            <div class="sheet-scrim" data-close></div>
+            <div class="sheet-panel">
+              <div class="grabber"></div>
+              <div class="sheet-head">
+                <div><div class="eyebrow">Today's Plan</div><h2>调整今日计划</h2><p>只改变今天的推荐时长与节奏，不会改动到期复习。</p></div>
+                <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="plan-opts" id="planOpts">
+                <button class="import-opt" data-plan="15"><span class="import-ico"><svg class="ico"><use href="#i-clock"/></svg></span><div><b>15 分钟 · 轻量</b><small>只做到期复习 + 1 张薄弱卡片</small></div></button>
+                <button class="import-opt" data-plan="22"><span class="import-ico"><svg class="ico"><use href="#i-spark"/></svg></span><div><b>22 分钟 · 标准</b><small>复习 → 补弱 → 新学，三件事完整闭环</small></div></button>
+                <button class="import-opt" data-plan="40"><span class="import-ico"><svg class="ico"><use href="#i-flame"/></svg></span><div><b>40 分钟 · 深度</b><small>三件事之外，加一轮课堂追问与模考复盘</small></div></button>
+              </div>
+              <div class="sheet-btns" style="margin-top:10px"><button class="btn" data-close>完成</button></div>
+            </div>
+          </div>

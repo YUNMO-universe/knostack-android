@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">知栈</string>
+    <string name="app_full_name">知栈 KnoStack</string>
+    <string name="channel_name">学习提醒</string>
+    <string name="channel_desc">每日一次的学习复习提醒，只在本机生成</string>
+</resources>
