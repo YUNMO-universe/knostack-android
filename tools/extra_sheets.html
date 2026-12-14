@@ -106,7 +106,7 @@
             <div class="sheet-panel">
               <div class="grabber"></div>
               <div class="sheet-head">
-                <div><div class="eyebrow">Model &amp; Keys</div><h2>模型与接口</h2><p>知栈不内置任何密钥。填入自己的 API Key 即可接入 DeepSeek、OpenAI 或任意 OpenAI 兼容接口；不配置也能使用本地诊断、复习与图谱。</p></div>
+                <div><div class="eyebrow">Model &amp; Keys</div><h2>模型与接口</h2><p>知栈不内置任何密钥。填入自己的 API Key 后，Agent 工坊中的 9 个 Agent（规划、课堂、点评、视觉讲解等）都通过该接口运行；未配置时诊断、复习与图谱仍可离线使用。</p></div>
                 <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
               </div>
               <div class="field">
@@ -133,10 +133,7 @@
                 <div class="field-hint" id="keyHint">未保存 · 保存后由 Android Keystore 加密，仅存于本机</div>
                 <div class="field-hint" id="keyUrlHint"><a id="keyLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">去 DeepSeek 开放平台获取 API Key ↗</a></div>
               </div>
-              <div class="switch-row">
-                <div><b>课堂使用云端模型</b><small>开启后，圆桌与苏格拉底提问会调用上面的接口；失败自动回退本地导师</small></div>
-                <button class="switch" id="cloudChatSwitch" role="switch" aria-checked="false" aria-label="课堂使用云端模型"></button>
-              </div>
+              <div class="field-hint" id="agentApiNote">Agent 工坊的 9 个 Agent 全部通过上面的外部 API 运行，不使用本地模型；课堂与脉络规划在未配置 Key 或调用失败时只显示内置示例。</div>
               <div class="status-line" id="modelStatus"></div>
               <div class="sheet-btns" style="margin-top:10px">
                 <button class="btn btn-soft" id="btnTestModel">测试连接</button>
@@ -199,7 +196,7 @@
                 </button>
                 <button class="import-opt" data-export="recipe">
                   <span class="import-ico"><svg class="ico"><use href="#i-bot"/></svg></span>
-                  <div><b>导出学习配方</b><small>JSON · 8 个 Agent 的模型、工具与预算</small></div>
+                  <div><b>导出学习配方</b><small>JSON · 9 个 Agent 的 API 模型、提示词、工具与预算</small></div>
                   <svg class="ico"><use href="#i-chevron-right"/></svg>
                 </button>
                 <button class="import-opt" data-export="restore">

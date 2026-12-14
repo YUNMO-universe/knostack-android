@@ -121,20 +121,149 @@
     { label: '秒答', iv: '7 天' }
   ];
 
-  const RECIPE = {
-    name: '知栈学习配方', version: '1.0.0', exportedAt: new Date().toISOString(),
-    loop: ['收', '诊', '学', '练', '复', '研'],
-    agents: [
-      { id: 'diagnostician', name: '诊断师', model: 'local:rule+small', tools: ['出题', '掌握度估计'], budget: { maxTokens: 1200, maxTurns: 1 } },
-      { id: 'socratic', name: '苏格拉底导师', model: 'local:rule | cloud:chat', tools: ['追问', '提示阶梯', '费曼复述'], budget: { maxTokens: 900, maxTurns: 6 } },
-      { id: 'visual', name: '视觉讲解师', model: 'local:rule', tools: ['图解 DSL', '分步白板'], budget: { maxTokens: 800, maxTurns: 1 } },
-      { id: 'director', name: '课堂导演 + 林老师', model: 'local:rule | cloud:chat', tools: ['圆桌编排', '白板'], budget: { maxTokens: 1600, maxTurns: 8 } },
-      { id: 'cardmaker', name: '卡片工匠', model: 'local:rule', tools: ['切卡', '去重', '质检'], budget: { maxTokens: 1000, maxTurns: 1 } },
-      { id: 'researcher', name: '研究助理', model: 'cloud:chat', tools: ['拆解', '检索', '引用'], budget: { maxTokens: 3200, maxTurns: 4 } },
-      { id: 'coach', name: '复习教练', model: 'local:rule', tools: ['FSRS 排程', '今日路径'], budget: { maxTokens: 600, maxTurns: 1 } },
-      { id: 'grader', name: '出题人 / 阅卷人', model: 'cloud:chat', tools: ['蓝图组卷', '量规评分'], budget: { maxTokens: 2400, maxTurns: 2 } }
-    ]
-  };
+  /* ---- Agent 工坊：所有 Agent 统一通过外部 API 运行，不再内置本地模型 ---- */
+  const PLAN_SYSTEM = '你是知栈 KnoStack 的「脉络规划师」Agent，借鉴 LearnHarness 的探索式学习：先用学习者的目标、现有理解与知识沉淀定位真实缺口，再按依赖关系规划一条一次只推进一个节点的学习脉络。只输出一个 JSON 对象，不要 Markdown 代码块、不要解释。格式：{"summary":"一句话说明学完能做什么","stages":[{"title":"阶段名","sub":"一句话"}],"nodes":[{"id":"n1","stage":1,"title":"节点标题","brief":"60-110字脉络摘要，讲清它是什么、为什么重要、什么时候用","why":"为什么现在学它","deps":[],"minutes":12,"check":"一道一句话即可作答的自测题，不要给答案"}]}。硬性要求：1) 阶段最多 4 个，stage 是从 1 开始的整数；每个节点必须落在一个已声明的阶段中。2) deps 只能引用排在前面且已经出现的节点 id，不得成环；第一个节点 deps 必须为空。3) 学习者「已经比较熟」时压缩基础节点，把重点放在应用、边界与误区；「几乎零基础」时先补必要前置。4) 不要重复知识库里已经掌握的内容，除非它是理解后续所必需的前置。5) 标题不超过 14 字，全部用简体中文；brief 不要写成空话。';
+
+  const AGENTS = [
+    {
+      id: 'planner', name: '脉络规划师', ico: 'compass',
+      desc: '澄清目标 · 探测缺口 · 按依赖生成学习脉络',
+      tools: ['目标澄清', '知识库上下文', '依赖图规划'], maxTokens: 2600, maxTurns: 2,
+      system: PLAN_SYSTEM,
+      testPrompt: '请为下面的学习者规划一条 4-5 个节点的脉络。\n学习主题：条件概率\n目标：真正理解\n当前水平：学过但忘了\n范围：只抓核心\n每次投入：每次 20 分钟'
+    },
+    {
+      id: 'diagnostician', name: '诊断师', ico: 'file',
+      desc: '自适应出题 · 估计掌握度与置信区间',
+      tools: ['出题', '掌握度估计', '置信度校准'], maxTokens: 1200, maxTurns: 1,
+      system: '你是知栈 KnoStack 的「诊断师」Agent。根据学习主题与已有知识出 3 道由易到难的选择题，用来定位前置缺口与掌握度。只输出一个 JSON 对象，不要 Markdown 代码块：{"questions":[{"q":"题干","opts":["A","B","C","D"],"ans":0,"tag":"考点","explain":"不超过50字的解析"}]}。ans 是正确选项下标（从 0 开始）。全部用简体中文。',
+      testPrompt: '学习主题：条件概率\n请出 3 道诊断题。'
+    },
+    {
+      id: 'socratic', name: '苏格拉底导师', ico: 'bot',
+      desc: '一次一问 · 3 级提示阶梯 · 费曼复述',
+      tools: ['追问', '提示阶梯', '费曼复述'], maxTokens: 360, maxTurns: 6,
+      system: '你是知栈的苏格拉底式导师 Agent，不直接给出答案，用一次一个追问引导用户自己理解；需要时给一级提示，再等用户尝试。用简体中文回答，不超过 70 字。',
+      testPrompt: '请用一次一个追问的方式，引导我理解条件概率。'
+    },
+    {
+      id: 'visual', name: '视觉讲解师', ico: 'eye',
+      desc: '把概念转成 4 步图解讲解',
+      tools: ['分步讲解', '图解台词', '关键公式'], maxTokens: 900, maxTurns: 1,
+      system: '你是知栈 KnoStack 的「视觉讲解师」Agent。把给定主题拆成 4 步讲解，配合一幅示意图讲清概念。只输出一个 JSON 对象，不要 Markdown 代码块：{"title":"不超过16字","steps":["第1步，40-80字","第2步，40-80字","第3步，40-80字","第4步，40-80字"]}。每步用纯文本，可用一个 <b> 标签强调关键词。全部用简体中文。',
+      testPrompt: '主题：条件概率\n请生成 4 步讲解。'
+    },
+    {
+      id: 'director', name: '课堂导演 + 林老师', ico: 'class',
+      desc: '编排圆桌 · 控制轮次、预算与同伴角色',
+      tools: ['圆桌编排', '白板', '同伴角色'], maxTokens: 360, maxTurns: 8,
+      system: '你是知栈圆桌课堂的「课堂导演 + 林老师」Agent，正在和学习者讨论当前概念。用简体中文回答，不超过 110 字，直接回应问题，必要时举一个生活中的例子或邀请一位同伴发言。',
+      testPrompt: '请用不超过 80 字回应：为什么 P(A|B) 和 P(B|A) 不一样？'
+    },
+    {
+      id: 'cardmaker', name: '卡片工匠', ico: 'layers',
+      desc: '制卡、去重、质检；缺出处不入库',
+      tools: ['切卡', '去重', '质检'], maxTokens: 1000, maxTurns: 1,
+      system: '你是知栈 KnoStack 的「卡片工匠」Agent。把给定内容切成可复习的原子卡片，去重并检查出处。只输出一个 JSON 数组，不要 Markdown 代码块：[{"front":"问题","back":"答案（不超过80字）","tag":"考点","source":"出处"}]。要求 3-6 张；没有明确出处时 source 写「用户材料」。全部用简体中文。',
+      testPrompt: '把「条件概率 P(A|B)=P(A∩B)/P(B)，分母是已经发生的条件 B」做成 3 张卡片。'
+    },
+    {
+      id: 'researcher', name: '研究助理', ico: 'search',
+      desc: '拆解问题 · 检索资料 · 产出带引用的报告',
+      tools: ['拆解', '检索', '引用'], maxTokens: 1400, maxTurns: 4,
+      system: '你是知栈 KnoStack 的「研究助理」Agent，借鉴 LearnHarness 的探索式学习：顺着已学节点延伸出 2 个值得继续探索的新节点，不要与已有节点重复。只输出一个 JSON 数组，不要 Markdown 代码块：[{"title":"节点标题(不超过14字)","brief":"60-110字脉络摘要","why":"为什么值得探索","minutes":12}]。全部用简体中文。',
+      testPrompt: '学习主题：贝叶斯思维\n当前节点：条件概率\n请给出 2 个延伸节点：一个向应用/进阶延伸，一个向边界/反例延伸。'
+    },
+    {
+      id: 'coach', name: '复习教练', ico: 'clock',
+      desc: '安排今日路径 · 写提醒文案',
+      tools: ['排程建议', '今日路径', '提醒文案'], maxTokens: 700, maxTurns: 1,
+      system: '你是知栈 KnoStack 的「复习教练」Agent。根据学习进度与薄弱点，安排今天 3 件事并写一句提醒。只输出一个 JSON 对象，不要 Markdown 代码块：{"plan":["第一件事","第二件事","第三件事"],"reminder":"不超过40字","reason":"不超过60字"}。全部用简体中文。',
+      testPrompt: '我最近在学贝叶斯思维，薄弱点是全概率公式。请安排今天 3 件事。'
+    },
+    {
+      id: 'grader', name: '出题人 / 阅卷人', ico: 'activity',
+      desc: '按蓝图组卷、量规评分，标注 AI 估分',
+      tools: ['蓝图组卷', '量规评分'], maxTokens: 700, maxTurns: 2,
+      system: '你是知栈 KnoStack 的「出题人 / 阅卷人」Agent。根据节点标题与脉络摘要，评价学习者用自己的话复述得是否准确、完整。只输出一个 JSON 对象，不要 Markdown 代码块：{"verdict":"pass|partial|fail","feedback":"不超过60字的点评","proposition":"用一句命题总结这个节点（不超过40字）","pitfall":"一条常见易错点（不超过40字）"}。',
+      testPrompt: '节点：条件概率\n脉络摘要：条件概率把样本空间缩小到 B，P(A|B)=P(A∩B)/P(B)\n我的复述：在 B 已经发生的前提下，A 发生的概率，等于 AB 同时发生除以 B 发生的概率。请点评。'
+    }
+  ];
+
+  function agentDef(id) {
+    return AGENTS.find(a => a.id === id) || AGENTS[0];
+  }
+  function agentOverride(id) {
+    return (state && state.agents && state.agents[id]) || {};
+  }
+  function agentSystem(id) {
+    const o = agentOverride(id);
+    return (o.system != null && String(o.system).trim()) ? String(o.system) : agentDef(id).system;
+  }
+  function agentModel(id) {
+    const o = agentOverride(id);
+    const m = (o.model != null && String(o.model).trim()) ? String(o.model).trim() : state.settings.model;
+    return m || state.settings.model;
+  }
+  function agentMaxTokens(id) {
+    const o = agentOverride(id);
+    return clamp(Number(o.maxTokens) || agentDef(id).maxTokens, 100, 4000);
+  }
+  function agentMaxTurns(id) {
+    const o = agentOverride(id);
+    return clamp(Number(o.maxTurns) || agentDef(id).maxTurns, 1, 12);
+  }
+  function agentName(id) {
+    return agentDef(id).name;
+  }
+  function agentRuntimeContext() {
+    const L = [];
+    if (state.track) {
+      L.push('当前学习主题：' + state.track.topic);
+      const n = state.activeNodeId ? nodeById(state.track, state.activeNodeId) : null;
+      if (n) L.push('当前节点：' + n.title + (n.brief ? '（' + n.brief.slice(0, 120) + '）' : ''));
+    }
+    const recent = state.knowledge.slice(0, 5).filter(k => k.kind === 'pitfall' || k.kind === 'proposition');
+    if (recent.length) L.push('最近的知识沉淀：' + recent.map(k => k.title + '：' + String(k.body || '').slice(0, 60)).join('；'));
+    return L.length ? '\n\n【当前学习者上下文】' + L.join('｜') : '';
+  }
+  function pushApiLog(title, model, tokens, preview, agentId) {
+    state.logs.unshift({
+      id: 'l' + (state.seq++), title: title, ts: Date.now(),
+      model: model || state.settings.model, tokens: tokens || 0, redacted: 0,
+      preview: String(preview || '').slice(0, 1200), agent: agentId || ''
+    });
+    if (state.logs.length > 50) state.logs.length = 50;
+  }
+  async function callAgent(id, user, opts) {
+    opts = opts || {};
+    const st = state.settings;
+    return callNative('generate', {
+      baseUrl: st.baseUrl,
+      model: opts.model || agentModel(id),
+      system: opts.system != null ? opts.system : agentSystem(id),
+      user: user,
+      maxTokens: clamp(Number(opts.maxTokens) || agentMaxTokens(id), 100, 4000)
+    }, opts.timeout || 90000);
+  }
+  function buildRecipe() {
+    const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
+    return {
+      name: '知栈学习配方', version: '1.1.0', exportedAt: new Date().toISOString(),
+      loop: ['收', '诊', '学', '练', '复', '研'],
+      api: {
+        provider: state.settings.provider, providerName: pv.name,
+        baseUrl: state.settings.baseUrl, model: state.settings.model,
+        keyStored: !!state.hasKey
+      },
+      agents: AGENTS.map(a => ({
+        id: a.id, name: a.name, model: 'api:' + agentModel(a.id),
+        tools: a.tools.slice(),
+        budget: { maxTokens: agentMaxTokens(a.id), maxTurns: agentMaxTurns(a.id) },
+        system: agentSystem(a.id)
+      }))
+    };
+  }
 
   /* ================= 2. 状态与持久化 ================= */
   function defaultState() {
@@ -172,6 +301,8 @@
       tracks: [],
       knowledge: [],
       activeNodeId: null,
+      agents: {},
+      visual: null,
       seq: 100
     };
   }
@@ -204,6 +335,8 @@
     s.logs = Array.isArray(raw && raw.logs) ? raw.logs : [];
     s.mistakes = Array.isArray(raw && raw.mistakes) ? raw.mistakes : [];
     s.knowledge = Array.isArray(raw && raw.knowledge) ? raw.knowledge : [];
+    s.agents = (raw && raw.agents && typeof raw.agents === 'object' && !Array.isArray(raw.agents)) ? raw.agents : {};
+    s.visual = (raw && raw.visual && typeof raw.visual === 'object') ? raw.visual : null;
     s.tracks = Array.isArray(raw && raw.tracks) ? raw.tracks : [];
     if (raw && raw.track && Array.isArray(raw.track.nodes)) {
       const tk = raw.track;
@@ -465,6 +598,109 @@
     if (afterOpenSheet) { const fn = afterOpenSheet; afterOpenSheet = null; setTimeout(fn, 80); }
   }
 
+  let agentSel = 'planner';
+  let agentRunBusy = false;
+
+  function renderAgents() {
+    const list = $('#agentList');
+    if (!list) return;
+    const banner = $('#agentBanner');
+    const detail = $('#agentDetail');
+    const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
+    if (banner) {
+      banner.innerHTML = state.hasKey
+        ? `<div class="agent-banner ok">${icon('shield')}<div><b>全部 Agent 通过外部 API 运行</b><span>${esc(pv.name)} / ${esc(state.settings.model)} · 不会调用本地模型</span></div></div>`
+        : `<div class="agent-banner warn">${icon('info')}<div><b>还没有配置 API Key</b><span>Agent 需要外部 API 才能运行；未配置时课堂与规划只显示内置示例。</span><button type="button" class="link-btn" data-open="settings">配置模型</button></div></div>`;
+    }
+    if (!AGENTS.some(a => a.id === agentSel)) agentSel = AGENTS[0].id;
+    list.innerHTML = AGENTS.map(a => `<button type="button" class="agent-row agent-pick${a.id === agentSel ? ' active' : ''}" data-agent="${esc(a.id)}">
+      <span class="agent-ico">${icon(a.ico)}</span>
+      <span class="agent-pick-main"><b>${esc(a.name)}</b><small>${esc(a.desc)}</small></span>
+      <span class="pill pill-amber">API</span>
+    </button>`).join('');
+    if (!detail) return;
+    const a = agentDef(agentSel);
+    const o = agentOverride(a.id);
+    detail.innerHTML = `<div class="agent-detail-head">
+        <span class="agent-ico">${icon(a.ico)}</span>
+        <div><b>${esc(a.name)}</b><span>${esc(a.desc)}</span></div>
+      </div>
+      <div class="agent-tools">${a.tools.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
+      <div class="field">
+        <label for="agentModel">模型（留空使用全局模型 ${esc(state.settings.model)}）</label>
+        <input class="input" id="agentModel" type="text" autocomplete="off" value="${esc(o.model || '')}" placeholder="${esc(state.settings.model)}">
+      </div>
+      <div class="field">
+        <label for="agentPrompt">系统提示词</label>
+        <textarea class="input nd-textarea" id="agentPrompt" rows="6">${esc(agentSystem(a.id))}</textarea>
+      </div>
+      <div class="agent-budget">
+        <div class="field"><label for="agentTokens">max tokens</label><input class="input" id="agentTokens" type="number" min="100" max="4000" value="${agentMaxTokens(a.id)}"></div>
+        <div class="field"><label for="agentTurns">max turns</label><input class="input" id="agentTurns" type="number" min="1" max="12" value="${agentMaxTurns(a.id)}"></div>
+      </div>
+      <div class="agent-run-actions">
+        <button type="button" class="btn btn-soft" id="agentSave">保存</button>
+        <button type="button" class="btn btn-soft" id="agentReset">恢复默认</button>
+        <button type="button" class="btn" id="agentRun"${state.hasKey ? '' : ' disabled'}>用 API 试运行</button>
+      </div>
+      <div class="status-line" id="agentStatus"></div>
+      <div class="agent-run" id="agentRunOut"></div>`;
+  }
+
+  function saveAgentConfig(silent) {
+    const id = agentSel;
+    const promptEl = $('#agentPrompt');
+    if (!promptEl) return false;
+    const a = agentDef(id);
+    const sys = promptEl.value.trim();
+    if (!sys) { setStatus('#agentStatus', '系统提示词不能为空', 'err'); return false; }
+    const model = (($('#agentModel') && $('#agentModel').value) || '').trim();
+    const tokens = clamp(Number(($('#agentTokens') && $('#agentTokens').value) || a.maxTokens), 100, 4000);
+    const turns = clamp(Number(($('#agentTurns') && $('#agentTurns').value) || a.maxTurns), 1, 12);
+    state.agents = state.agents || {};
+    state.agents[id] = { model: model, system: sys, maxTokens: tokens, maxTurns: turns };
+    save();
+    if (!silent) { renderAgents(); showToast(`${a.name} 配置已保存`); }
+    return true;
+  }
+
+  async function runSelectedAgent() {
+    if (agentRunBusy) return;
+    const id = agentSel;
+    const a = agentDef(id);
+    if (!state.hasKey) {
+      setStatus('#agentStatus', '还没有配置 API Key，先到「我的 → 配置模型与 API Key」填写', 'err');
+      return;
+    }
+    const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
+    const promptEl = $('#agentPrompt');
+    const sys = (promptEl && promptEl.value.trim()) || agentSystem(id);
+    const model = (($('#agentModel') && $('#agentModel').value) || '').trim() || agentModel(id);
+    const maxTokens = clamp(Number(($('#agentTokens') && $('#agentTokens').value) || agentMaxTokens(id)), 100, 4000);
+    agentRunBusy = true;
+    setStatus('#agentStatus', `正在调用 ${pv.name} / ${model} 试运行 ${a.name}…`, '');
+    const out = $('#agentRunOut');
+    if (out) out.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
+    const res = await callNative('generate', {
+      baseUrl: state.settings.baseUrl, model: model,
+      system: sys + agentRuntimeContext(), user: a.testPrompt,
+      maxTokens: Math.min(maxTokens, 1200)
+    }, 90000);
+    agentRunBusy = false;
+    if (!res.ok) {
+      setStatus('#agentStatus', '试运行失败：' + (res.error || '未知错误'), 'err');
+      if (out) out.innerHTML = '';
+      return;
+    }
+    pushApiLog(`Agent 试运行 · ${a.name}`, res.model || model, res.tokens, a.testPrompt, id);
+    save();
+    renderMe();
+    if ($('#sheet-cloudlog.open')) renderLogs();
+    setStatus('#agentStatus', `试运行成功 · ${res.model || model} · ${res.tokens || 0} tokens`, 'ok');
+    const out2 = $('#agentRunOut');
+    if (out2) out2.innerHTML = `<b>${esc(a.name)} 的回答</b><pre>${esc(res.reply)}</pre>`;
+  }
+
   function prepareSheet(name) {
     if (name === 'settings') fillSettings();
     else if (name === 'reminder') fillReminder();
@@ -473,6 +709,7 @@
     else if (name === 'mistakes') renderMistakes();
     else if (name === 'cloudlog') renderLogs();
     else if (name === 'trace') fillTrace();
+    else if (name === 'agents') renderAgents();
     else if (name === 'plan') renderPlan();
     else if (name === 'link') { setStatus('#linkStatus', '', ''); }
     else if (name === 'web') resetWebSheet();
@@ -1165,12 +1402,69 @@
     if (el) el.scrollTop = el.scrollHeight;
   }
 
+  let visualBusy = false;
+  function visualTopic() {
+    if (state.track) {
+      const n = state.activeNodeId ? nodeById(state.track, state.activeNodeId) : null;
+      if (n) return n.title;
+      return state.track.topic || '全概率公式';
+    }
+    return '全概率公式';
+  }
+  function visualData() {
+    const sv = state.visual;
+    if (sv && sv.topic === visualTopic() && Array.isArray(sv.steps) && sv.steps.length >= 4) return sv;
+    return { title: '全概率公式：把一整块切成几刀', steps: VIS_COPY, api: false };
+  }
+  function visualStepHTML(s) {
+    return esc(s).replace(/&lt;b&gt;/g, '<b>').replace(/&lt;\/b&gt;/g, '</b>').replace(/\n/g, '<br>');
+  }
+  function parseVisualJson(reply) {
+    try {
+      let s = String(reply || '');
+      const a = s.indexOf('{'), b = s.lastIndexOf('}');
+      if (a < 0 || b <= a) return null;
+      const j = JSON.parse(s.slice(a, b + 1));
+      if (!j || !Array.isArray(j.steps)) return null;
+      const steps = j.steps.filter(x => typeof x === 'string' && x.trim()).slice(0, 4).map(x => x.trim().slice(0, 220));
+      if (steps.length < 4) return null;
+      return { title: String(j.title || '').slice(0, 30), steps: steps };
+    } catch (e) { return null; }
+  }
+  async function loadVisualAgent() {
+    if (!state.hasKey || visualBusy) return;
+    const topic = visualTopic();
+    const sv = state.visual;
+    if (sv && sv.topic === topic && Array.isArray(sv.steps) && sv.steps.length >= 4 && Date.now() - (sv.ts || 0) < 12 * 3600 * 1000) {
+      renderVisual();
+      return;
+    }
+    visualBusy = true;
+    const user = `主题：${topic}\n${agentRuntimeContext()}\n请生成 4 步讲解，配合示意图讲清这个概念。`;
+    showToast('视觉讲解师 Agent 正在通过 API 生成 4 步讲解…');
+    const res = await callAgent('visual', user, {
+      system: agentSystem('visual') + agentRuntimeContext(),
+      timeout: 60000
+    });
+    visualBusy = false;
+    if (!res.ok) { renderVisual(); return; }
+    const parsed = parseVisualJson(res.reply);
+    if (!parsed) { renderVisual(); return; }
+    state.visual = { topic: topic, title: parsed.title || topic, steps: parsed.steps, ts: Date.now(), api: true };
+    pushApiLog(`视觉讲解 · ${topic} · ${agentName('visual')}`, res.model || agentModel('visual'), res.tokens, user, 'visual');
+    save();
+    if (state.screen === 'classroom' && state.classMode === 'visual') {
+      renderVisual();
+      showToast('视觉讲解师已更新 4 步讲解');
+    }
+  }
+
   function setClassMode(mode) {
     if (['socratic', 'visual', 'round'].indexOf(mode) < 0) mode = 'round';
     state.classMode = mode;
     $$('.mode-seg button').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
     $$('.class-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === mode));
-    if (mode === 'visual') renderVisual();
+    if (mode === 'visual') { renderVisual(); loadVisualAgent(); }
     else requestAnimationFrame(() => scrollChat(mode));
   }
 
@@ -1178,9 +1472,13 @@
     const stage = $('#visStage');
     if (!stage) return;
     const i = clamp(state.visStep, 0, 3);
+    const v = visualData();
     stage.setAttribute('data-step', String(i));
     $('#visStepLabel').textContent = `${i + 1} / 4`;
-    $('#visCopy').innerHTML = VIS_COPY[i];
+    const titleEl = $('#visTitle');
+    if (titleEl) titleEl.textContent = v.title || '视觉讲解';
+    const step = v.steps[i] || VIS_COPY[i];
+    $('#visCopy').innerHTML = v.api ? visualStepHTML(step) : step;
     $('#visPrev').disabled = (i === 0);
     $('#visNext').innerHTML = i === 3 ? `去测 1 题 ${icon('arrow-right')}` : `下一步 ${icon('chevron-right')}`;
     $$('#visDots i').forEach((d, k) => d.classList.toggle('on', k === i));
@@ -1203,19 +1501,13 @@
   }
 
   async function cloudReply(pane, rawText) {
-    const st = state.settings;
-    const system = pane === 'round'
-      ? '你是知栈圆桌课堂的林老师，正在和用户讨论贝叶斯公式与全概率公式。用简体中文回答，不超过 110 字，直接回应问题，必要时举一个生活中的例子。'
-      : '你是苏格拉底式导师，不直接给出答案，用一次一个追问引导用户自己理解条件概率。用简体中文回答，不超过 70 字。';
-    const res = await callNative('chat', { baseUrl: st.baseUrl, model: st.model, system: system, user: rawText }, 60000);
-    if (!res.ok) return { error: res.error || '调用失败' };
-    state.logs.unshift({
-      id: 'l' + (state.seq++),
-      title: pane === 'round' ? '课堂提问 · 圆桌' : '课堂提问 · 苏格拉底',
-      ts: Date.now(), model: res.model || st.model, tokens: res.tokens || 0,
-      redacted: 0, preview: rawText
+    const id = pane === 'round' ? 'director' : 'socratic';
+    const res = await callAgent(id, rawText, {
+      system: agentSystem(id) + agentRuntimeContext(),
+      timeout: 60000
     });
-    if (state.logs.length > 50) state.logs.length = 50;
+    if (!res.ok) return { error: res.error || '调用失败' };
+    pushApiLog(`课堂提问 · ${pane === 'round' ? '圆桌' : '苏格拉底'} · ${agentName(id)}`, res.model || agentModel(id), res.tokens, rawText, id);
     save();
     renderMe();
     if ($('#sheet-cloudlog.open')) renderLogs();
@@ -1238,11 +1530,10 @@
     scrollEl.scrollTop = scrollEl.scrollHeight;
 
     let reply = null;
-    const st = state.settings;
-    if (st.cloudChat && state.hasKey && pane !== 'visual') {
+    if (state.hasKey && pane !== 'visual') {
       reply = await cloudReply(pane, t);
       if (reply && reply.error) {
-        showToast('云端调用失败，已用本地导师回答');
+        showToast('API 调用失败，已用离线示例回答');
         reply = null;
       }
     }
@@ -1277,11 +1568,12 @@
   }
 
   function fillTrace() {
-    const cloud = state.settings.cloudChat && state.hasKey;
+    const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
+    const cloud = !!state.hasKey;
     const tm = $('#traceModel');
-    if (tm) tm.textContent = cloud ? '云端 · ' + state.settings.model : '本地 · 规则导师';
+    if (tm) tm.textContent = cloud ? `API · ${pv.name} / ${state.settings.model}` : '未配置 API Key';
     const tt = $('#traceTools');
-    if (tt) tt.textContent = cloud ? '白板绘制 · 已联网（云端模型）' : '白板绘制 · 未联网';
+    if (tt) tt.textContent = cloud ? `API 调用 · ${agentName('director')}` : '未配置 API Key · 显示内置示例';
     const tc = $('#traceCtx');
     if (tc) tc.textContent = '3 个片段 · 1,840 tokens';
   }
@@ -1384,7 +1676,7 @@
     const sub = $('#privacySub');
     if (sub) sub.textContent = state.hasKey
       ? `当前模型 ${st.settings.model} · 已调用 ${st.logs.length} 次`
-      : '尚未配置 API Key · 在设置中填入后即可使用课堂与 AI 生成';
+      : '尚未配置 API Key · Agent 工坊的 9 个 Agent 需要 API';
     const ac = $('#auditCount');
     if (ac) ac.textContent = `${st.logs.length} 次`;
     const rs = $('#reminderSub');
@@ -1415,7 +1707,7 @@
     }
     list.innerHTML = state.logs.map((log, i) => `<div class="log-item">
       <div class="log-top"><b>${esc(log.title)}</b><span>${fmtClock(log.ts)}</span></div>
-      <div class="log-meta">外部 API（${esc(log.model || '—')}）· ${Number(log.tokens) || 0} tokens</div>
+      <div class="log-meta">${log.agent ? esc(agentName(log.agent)) + ' · ' : ''}外部 API（${esc(log.model || '—')}）· ${Number(log.tokens) || 0} tokens</div>
       <button class="log-link" data-log-preview="${i}">预览当时发送的内容</button>
     </div>`).join('');
   }
@@ -1496,8 +1788,6 @@
     applyProviderUI(prov);
     $('#setKey').value = '';
     fillKeyHint();
-    const sw = $('#cloudChatSwitch');
-    if (sw) { sw.classList.toggle('on', !!state.settings.cloudChat); sw.setAttribute('aria-checked', String(!!state.settings.cloudChat)); }
     setStatus('#modelStatus', '', '');
     let info = '浏览器预览模式 · 原生能力仅在 App 内可用';
     try {
@@ -1645,7 +1935,7 @@
     L.push(`- 错题本：${state.mistakes.length} 张卡片`);
     L.push('');
     L.push('---');
-    L.push('由知栈 KnoStack v1.2.0 生成。');
+    L.push('由知栈 KnoStack v1.5.0 生成。');
     return L.join('\n');
   }
 
@@ -1685,7 +1975,7 @@
     } else if (kind === 'recipe') {
       filename = 'knstack-recipe.json';
       mime = 'application/json';
-      content = JSON.stringify(RECIPE, null, 2);
+      content = JSON.stringify(buildRecipe(), null, 2);
     } else return;
 
     setStatus(stEl, '正在导出…', '');
@@ -2046,7 +2336,7 @@
       <span>${st.total} 步 · 约 ${fmtMinutes(totalMin)}</span>
       <span>${esc(LEVEL_LABEL[track.level] || '')}</span>
       <span>${esc(PACE_LABEL[track.pace] || '')}</span>
-      <span>${track.origin === 'ai' ? 'AI 规划' : '本地规划'}</span>
+      <span>${track.origin === 'ai' ? 'API 规划 · ' + esc(agentName('planner')) : '本地模板'}</span>
     </div>
     <div class="kb-strip" data-open="kb">
       <div class="kb-strip-main"><span class="kb-dot"></span><b>知识库 ${state.knowledge.length} 条</b><small>${ks.proposition} 命题 · ${ks.concept} 概念 · ${ks.pitfall} 易错 · ${ks.source} 资料</small></div>
@@ -2066,11 +2356,11 @@
   /* ---- 澄清交互：几次点击明确内容与范围 ---- */
   let clarify = null;
   let clarifyBusy = false;
-  const CLARIFY_TOTAL = 4;
+  const CLARIFY_TOTAL = 5;
 
   function openClarify(topic) {
     clarify = {
-      step: 0,
+      step: 0, plan: null, error: '', aiTried: false,
       data: { topic: topic || '', goal: 'concept', goalNote: '', level: 'rusty', thinking: '', probePick: null, scope: 'core', pace: 20 }
     };
     clarifyBusy = false;
@@ -2095,20 +2385,29 @@
     const note = $('#clarifyNote');
     if (backBtn) { backBtn.style.display = (step === 0 || clarifyBusy) ? 'none' : 'flex'; backBtn.disabled = clarifyBusy; }
     if (nextBtn) {
-      nextBtn.disabled = clarifyBusy;
-      nextBtn.textContent = clarifyBusy ? '正在规划脉络…' : step === 0 ? '下一步：定目标' : step === 1 ? '下一步：探理解' : step === 2 ? '下一步：定范围' : '生成学习脉络';
+      nextBtn.disabled = clarifyBusy || (step === 4 && !clarify.plan);
+      nextBtn.textContent = clarifyBusy ? '正在规划脉络…'
+        : step === 0 ? '下一步：定目标'
+        : step === 1 ? '下一步：探理解'
+        : step === 2 ? '下一步：定范围'
+        : step === 3 ? '生成脉络预览'
+        : clarify.plan ? '采用这条脉络' : '重试 API 规划';
     }
-    if (note) note.textContent = clarifyBusy ? '先探测已有理解，再按依赖生成脉络节点…' : '回答只用于生成本条学习脉络，随时可以在起始页换个方向重来。';
+    if (note) note.textContent = clarifyBusy ? '先探测已有理解，再按依赖生成脉络节点…'
+      : step === 4 ? '确认前不会写入学习进度；重新生成会用新的规划结果替换预览。'
+      : '回答只用于生成本条学习脉络，随时可以在起始页换个方向重来。';
 
     if (clarifyBusy) {
+      const nodeRange = planNodeRange(d.scope);
       body.innerHTML = `<div class="cl-loading">
         <span class="orb">${icon('compass')}</span>
-        <b>${state.hasKey ? '正在规划你的学习脉络' : '正在拼装学习脉络'}</b>
-        <span>${state.hasKey ? '先探测前置概念，再生成 6-10 个依赖节点' : '未配置 API Key，先用本地模板生成一条依赖路径'}</span>
+        <b>${state.hasKey ? '正在规划你的学习脉络' : '正在生成学习脉络预览'}</b>
+        <span>${state.hasKey ? `脉络规划师 Agent 正在读取知识库上下文，生成 ${nodeRange} 个依赖节点` : '未配置 API Key，先用本地模板生成一条依赖路径供预览'}</span>
         <div class="cl-steps-load">
-          <div>${icon('check')} 读取目标与现有理解</div>
-          <div>${icon('search')} 探测前置概念缺口</div>
-          <div>${icon('map')} 按依赖关系排列节点</div>
+          <div>${icon('check')} 读取目标、现有理解与知识沉淀</div>
+          <div>${icon('search')} 定位前置缺口与误解</div>
+          <div>${icon('map')} 按依赖关系排列节点与阶段</div>
+          <div>${icon('spark')} 为每个节点生成自测问题</div>
         </div>
       </div>`;
       return;
@@ -2117,7 +2416,7 @@
     if (step === 0) {
       const quick = ['贝叶斯思维', '机器学习入门', '线性代数', '英语学术写作'];
       body.innerHTML = `<div class="cl-step">
-        <div class="cl-kicker">第 1 步 / 共 4 步 · 想学什么</div>
+        <div class="cl-kicker">第 1 步 / 共 5 步 · 想学什么</div>
         <h3 class="cl-q">这次想探索的主题是？</h3>
         <input class="input" id="clarifyTopic" type="text" autocomplete="off" placeholder="如：贝叶斯思维 / 雅思写作 / React 入门" value="${esc(d.topic)}">
         <div class="model-chips">${quick.map(q => `<button type="button" class="model-chip" data-cl-topic="${esc(q)}">${esc(q)}</button>`).join('')}</div>
@@ -2132,7 +2431,7 @@
         { k: 'apply', ico: 'play', b: '上手应用', s: '想用在工作、项目或真实问题里，先跑起来再补原理' }
       ];
       body.innerHTML = `<div class="cl-step">
-        <div class="cl-kicker">第 2 步 / 共 4 步 · 为什么学</div>
+        <div class="cl-kicker">第 2 步 / 共 5 步 · 为什么学</div>
         <h3 class="cl-q">你的目标更接近哪一种？</h3>
         <div class="cl-opts">${goals.map(g => `<button type="button" class="cl-opt ${d.goal === g.k ? 'active' : ''}" data-cl-goal="${g.k}">
           <span class="co-ico">${icon(g.ico)}</span>
@@ -2152,7 +2451,7 @@
       ];
       const probe = probeFor(d.topic);
       body.innerHTML = `<div class="cl-step">
-        <div class="cl-kicker">第 3 步 / 共 4 步 · 现在了解到哪</div>
+        <div class="cl-kicker">第 3 步 / 共 5 步 · 现在了解到哪</div>
         <h3 class="cl-q">你对「${esc(d.topic || '这个主题')}」目前的熟悉程度？</h3>
         <div class="cl-opts">${levels.map(l => `<button type="button" class="cl-opt ${d.level === l.k ? 'active' : ''}" data-cl-level="${l.k}">
           <span class="co-ico">${d.level === l.k ? icon('check') : ''}</span>
@@ -2169,6 +2468,10 @@
       </div>`;
       return;
     }
+    if (step === 4) {
+      body.innerHTML = clarify.plan ? clarifyPlanPreviewHTML(clarify.plan, clarify.aiTried) : clarifyPlanErrorHTML();
+      return;
+    }
     const scopes = [
       { k: 'core', ico: 'target', b: '只抓核心', s: '先走最短路径，掌握最关键的几个节点' },
       { k: 'full', ico: 'layers', b: '完整覆盖', s: '覆盖前置、核心、应用与误区，按顺序走完' },
@@ -2176,7 +2479,7 @@
     ];
     const paces = [10, 20, 40];
     body.innerHTML = `<div class="cl-step">
-      <div class="cl-kicker">第 4 步 / 共 4 步 · 学多深、学多久</div>
+      <div class="cl-kicker">第 4 步 / 共 5 步 · 学多深、学多久</div>
       <h3 class="cl-q">范围和节奏由你定</h3>
       <div class="cl-opts">${scopes.map(s => `<button type="button" class="cl-opt ${d.scope === s.k ? 'active' : ''}" data-cl-scope="${s.k}">
         <span class="co-ico">${icon(s.ico)}</span>
@@ -2191,7 +2494,14 @@
   function prevClarify() {
     if (!clarify || clarifyBusy || clarify.step <= 0) return;
     syncClarify();
-    clarify.step--;
+    if (clarify.step === 4) {
+      clarify.step = 3;
+      clarify.plan = null;
+      clarify.error = '';
+      clarify.aiTried = false;
+    } else {
+      clarify.step--;
+    }
     renderClarify();
   }
   function nextClarify() {
@@ -2204,7 +2514,37 @@
     }
     if (clarify.step === 1) { clarify.step = 2; renderClarify(); return; }
     if (clarify.step === 2) { clarify.step = 3; renderClarify(); return; }
-    startGeneratePlan();
+    if (clarify.step === 3) { startGeneratePlan(); return; }
+    if (clarify.step === 4) {
+      if (!clarify.plan) { startGeneratePlan(); return; }
+      commitPlan(clarify.plan, clarify.data, clarify.plan.origin === 'ai', clarify.aiTried);
+    }
+  }
+
+  function planNodeRange(scope) {
+    if (scope === 'core') return '4-6';
+    if (scope === 'deep') return '8-10';
+    return '6-9';
+  }
+  function planMinuteRange(pace) {
+    if (Number(pace) === 10) return '5-9';
+    if (Number(pace) === 40) return '12-25';
+    return '8-15';
+  }
+  function planKnowledgeContext() {
+    const lines = [];
+    const recent = state.knowledge.slice(0, 8).map(k => {
+      const label = (KB_KIND[k.kind] || { label: '记录' }).label;
+      return `- [${label}] ${k.title || ''}${k.body ? '：' + String(k.body).replace(/\s+/g, ' ').slice(0, 90) : ''}`;
+    });
+    if (recent.length) lines.push('已有知识沉淀（避免重复，可作为前置）：\n' + recent.join('\n'));
+    const topics = [];
+    if (state.track) topics.push(`${state.track.topic}（进行中）`);
+    (state.tracks || []).slice(0, 3).forEach(t => {
+      if (t && t.topic) topics.push(`${t.topic}（已完成 ${(t.nodes || []).filter(n => n.status === 'done').length}/${(t.nodes || []).length}）`);
+    });
+    if (topics.length) lines.push('之前的脉络：' + topics.join('；'));
+    return lines.length ? '\n' + lines.join('\n') : '';
   }
 
   function planUserPrompt(d) {
@@ -2212,10 +2552,8 @@
     const probeLine = (probe && d.probePick != null)
       ? `\n探针题：${probe.q}\n我的直觉：${probe.opts[d.probePick]}（${d.probePick === probe.ans ? '答对' : '答错'}）`
       : '';
-    return `学习主题：${d.topic}\n目标：${GOAL_LABEL[d.goal] || d.goal}${d.goalNote ? '（' + d.goalNote + '）' : ''}\n当前水平：${LEVEL_LABEL[d.level] || d.level}\n范围与深度：${SCOPE_LABEL[d.scope] || d.scope}\n每次投入：${PACE_LABEL[d.pace] || d.pace}\n我的现有理解 / 最想弄明白的问题：${d.thinking || '（未填写）'}${probeLine}\n请为这个学习者规划一条可探索的学习脉络：先补前置，再进入核心，最后到应用与误区；节点之间用 deps 表示依赖。`;
+    return `学习主题：${d.topic}\n目标：${GOAL_LABEL[d.goal] || d.goal}${d.goalNote ? '（' + d.goalNote + '）' : ''}\n当前水平：${LEVEL_LABEL[d.level] || d.level}\n范围与深度：${SCOPE_LABEL[d.scope] || d.scope}（本轮生成 ${planNodeRange(d.scope)} 个节点）\n每次投入：${PACE_LABEL[d.pace] || d.pace}（单节点建议 ${planMinuteRange(d.pace)} 分钟）\n我的现有理解 / 最想弄明白的问题：${d.thinking || '（未填写）'}${probeLine}${planKnowledgeContext()}\n请按「补前置 → 核心机制 → 应用/边界/误区」规划一条可探索的学习脉络，节点之间用 deps 表示依赖；每个节点都要给出一个能立刻自测的 check 问题。`;
   }
-
-  const PLAN_SYSTEM = '你是知栈 KnoStack 的学习规划师，借鉴 LearnHarness 的探索式学习：先探测已有理解，再按依赖关系规划通往目标的路径，一次只推进一个节点。只输出一个 JSON 对象，不要 Markdown 代码块、不要解释。格式：{"summary":"一句话说明学完能做什么","stages":[{"title":"阶段名","sub":"一句话"}],"nodes":[{"id":"n1","stage":1,"title":"节点标题","brief":"60-100字脉络摘要，讲清它是什么、为什么重要","why":"为什么现在学它","deps":[],"minutes":12}]}。要求：节点 6-10 个；stage 是用 1 开始的整数；deps 只能引用排在前面的节点 id，第一个节点 deps 为空；每个节点 4-20 分钟；标题不超过 14 字；全部用简体中文。';
 
   function parsePlan(reply, data) {
     try {
@@ -2225,22 +2563,32 @@
       s = s.slice(a, b + 1);
       const j = JSON.parse(s);
       if (!j || !Array.isArray(j.stages) || !Array.isArray(j.nodes)) return null;
-      const rawStages = j.stages.filter(st => st && st.title).slice(0, 5);
+      const rawStages = j.stages.filter(st => st && st.title).slice(0, 4);
       const stages = rawStages.map(st => ({ title: String(st.title).slice(0, 24), sub: String(st.sub || '').slice(0, 40) }));
       if (!stages.length) stages.push({ title: '学习脉络', sub: '' });
-      const rawNodes = j.nodes.filter(n => n && n.title).slice(0, 16);
+      const seen = {};
+      const rawNodes = j.nodes.filter(n => {
+        if (!n || !n.title) return false;
+        const key = String(n.title).trim();
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      }).slice(0, 16);
       if (rawNodes.length < 2) return null;
       const idMap = {};
       const nodes = rawNodes.map((n, i) => {
         const id = 'n' + (i + 1);
-        idMap[String(n.id == null ? id : n.id)] = id;
-        if (String(n.id) === id) idMap[id] = id;
+        const rawId = String(n.id == null ? id : n.id).trim();
+        if (!idMap[rawId]) idMap[rawId] = id;
+        if (rawId === id) idMap[id] = id;
         const st = clamp(Math.round(Number(n.stage) || 1) - 1, 0, stages.length - 1);
+        const title = String(n.title).trim().slice(0, 40);
         return {
-          id: id, stage: st, title: String(n.title).slice(0, 40),
-          brief: String(n.brief || '').slice(0, 220), why: String(n.why || '').slice(0, 90),
-          depsRaw: Array.isArray(n.deps) ? n.deps.map(d => String(d)) : [],
+          id: id, stage: st, title: title,
+          brief: String(n.brief || title).slice(0, 240), why: String(n.why || '').slice(0, 100),
+          depsRaw: Array.isArray(n.deps) ? n.deps.map(d => String(d).trim()) : [],
           minutes: clamp(Math.round(Number(n.minutes) || 12), 4, 60),
+          check: String(n.check || '').slice(0, 140),
           status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: 'ai'
         };
       });
@@ -2248,12 +2596,13 @@
       nodes.forEach((n, i) => { order[n.id] = i; });
       nodes.forEach(n => {
         n.deps = n.depsRaw.map(d => idMap[d]).filter(x => x && order[x] < order[n.id]);
+        n.deps = n.deps.filter((d, i, arr) => arr.indexOf(d) === i);
         delete n.depsRaw;
       });
       return {
         topic: data.topic, goal: data.goal, goalNote: data.goalNote, level: data.level,
         thinking: data.thinking, scope: data.scope, pace: data.pace, probePick: data.probePick,
-        summary: String(j.summary || '').slice(0, 140), stages: stages, nodes: nodes, origin: 'ai'
+        summary: String(j.summary || '').slice(0, 160), stages: stages, nodes: nodes, origin: 'ai'
       };
     } catch (e) { return null; }
   }
@@ -2266,7 +2615,7 @@
     let nodes = tpl.nodes.map((row, i) => ({
       id: 'n' + (i + 1), title: row[0], brief: row[1], why: row[2], depsRaw: row[3] || [],
       minutes: row[4] || 12, stage: clamp(Number(row[5]) || 0, 0, stages.length - 1),
-      status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: 'local'
+      check: '', status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: 'local'
     }));
     const byTitle = {};
     nodes.forEach(n => { byTitle[n.title] = n.id; });
@@ -2282,7 +2631,7 @@
       nodes.push({
         id: 'n' + (nodes.length + 1), title: '深入推导与综合应用',
         brief: `把前面 ${nodes.length} 步串成一条完整推理链：自己推导一遍核心结论，并用「${topic}」解决一个综合问题。`,
-        why: '从「会用」走到「能推」', deps: [last.id], minutes: 20,
+        why: '从「会用」走到「能推」', deps: [last.id], minutes: 20, check: '',
         stage: clamp(stages.length - 1, 0, 99), status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: 'local'
       });
     }
@@ -2291,6 +2640,65 @@
       thinking: data.thinking, scope: data.scope, pace: data.pace, probePick: data.probePick,
       summary: tpl.summary, stages: stages, nodes: nodes, origin: 'local'
     };
+  }
+
+  function clarifyPlanPreviewHTML(track) {
+    const st = trackStats(track);
+    const groups = groupStages(track);
+    const totalMin = track.nodes.reduce((s, n) => s + (Number(n.minutes) || 0), 0);
+    const ai = track.origin === 'ai';
+    return `<div class="cl-step cl-preview">
+      <div class="cl-kicker">第 5 步 / 共 5 步 · 确认脉络</div>
+      <h3 class="cl-q">${ai ? '脉络规划师已生成一条路径' : '已用本地模板生成路径'}</h3>
+      <div class="cl-plan-card">
+        <div class="cl-plan-head"><span class="pill ${ai ? 'pill-green' : 'pill-soft'}">${ai ? 'API 规划' : '本地模板'}</span><b>${esc(track.topic)}</b></div>
+        <p>${esc(track.summary || '')}</p>
+        <div class="cl-plan-meta"><span>${st.total} 步</span><span>约 ${fmtMinutes(totalMin)}</span><span>${esc(LEVEL_LABEL[track.level] || '')}</span><span>${esc(PACE_LABEL[track.pace] || '')}</span></div>
+        <div class="cl-plan-stages">${groups.map(g => `<div class="cl-plan-stage">
+          <b>阶段 ${g.index + 1} · ${esc(g.title)}</b>
+          <div>${g.nodes.map(n => `<span class="cl-plan-node">${esc(n.title)}<small>${n.minutes || 12} 分钟${n.check ? ' · 含自测' : ''}</small></span>`).join('')}</div>
+        </div>`).join('')}</div>
+      </div>
+      ${ai ? `<p class="cl-hint">${state.knowledge.length ? `规划已参考知识库里的 ${Math.min(8, state.knowledge.length)} 条沉淀。` : '规划已结合你的目标、水平与每次投入时长。'}</p>`
+        : `<p class="cl-hint">${state.hasKey ? '这是本地模板版本；点「重新生成」可改回 API 规划。' : '未配置 API Key，所以先用本地模板生成；配置 Key 后重新生成可使用脉络规划师 Agent。'}</p>`}
+      <div class="cl-preview-actions">
+        <button type="button" class="btn btn-soft" id="clarifyRegen">${icon('spark')} 重新生成</button>
+        ${ai ? `<button type="button" class="btn btn-soft" id="clarifyLocal">改用本地模板</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function clarifyPlanErrorHTML() {
+    return `<div class="cl-step cl-preview">
+      <div class="cl-kicker">第 5 步 / 共 5 步 · 确认脉络</div>
+      <div class="cl-plan-error">
+        <b>${icon('info')} API 规划没有成功</b>
+        <p>${esc(clarify.error || '未知错误')}</p>
+        <p>可以重试 API；如果你暂时不想联网，也可以先生成一条本地模板路径，之后再重新生成。</p>
+        <div class="cl-preview-actions">
+          <button type="button" class="btn btn-soft" id="clarifyRegen">${icon('spark')} 重试 API 规划</button>
+          <button type="button" class="btn btn-soft" id="clarifyLocal">用本地模板</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  async function requestPlanApi(data) {
+    const base = planUserPrompt(data);
+    let lastError = 'AI 规划返回格式异常';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const user = attempt === 0 ? base
+        : `${base}\n\n【重试】上一次输出无法解析为合法 JSON（可能被截断）。请只输出一个严格合法的 JSON 对象，不要 Markdown 代码块、不要解释；节点数量控制在 ${planNodeRange(data.scope)} 个。`;
+      const res = await callAgent('planner', user, { maxTokens: agentMaxTokens('planner'), timeout: 120000 });
+      if (!res.ok) { lastError = res.error || 'API 调用失败'; break; }
+      const track = parsePlan(res.reply, data);
+      if (track) {
+        pushApiLog(`学习脉络规划 · ${data.topic}`, res.model || agentModel('planner'), res.tokens, user, 'planner');
+        return { track: track };
+      }
+      lastError = 'AI 返回的脉络还不是合法 JSON（可能被截断）';
+    }
+    return { error: lastError };
   }
 
   function commitPlan(track, data, usedAi, aiTried) {
@@ -2326,43 +2734,34 @@
     clarify = null;
     closeSheets();
     goTo('start');
-    if (usedAi) showToast(`已生成 ${track.nodes.length} 步学习脉络，已存入知识库起点`);
-    else if (aiTried) showToast('AI 规划未成功，已用本地模板生成脉络');
-    else showToast(`已生成 ${track.nodes.length} 步学习脉络${track.scope === 'core' ? '（只抓核心）' : ''}`);
+    if (usedAi) showToast(`已采用 API 规划 · ${track.nodes.length} 步脉络已生成`);
+    else if (aiTried) showToast(`已采用本地模板 · ${track.nodes.length} 步脉络（未使用 API）`);
+    else showToast(`已采用本地模板 · ${track.nodes.length} 步脉络`);
   }
 
-  async function startGeneratePlan() {
+  async function startGeneratePlan(useLocal) {
     if (!clarify || clarifyBusy) return;
-    clarifyBusy = true;
     const data = Object.assign({}, clarify.data);
+    clarifyBusy = true;
+    clarify.error = '';
+    clarify.plan = null;
     renderClarify();
-    await delay(420);
-    let track = null;
-    let aiTried = false;
-    const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
-    if (state.hasKey) {
-      aiTried = true;
-      const user = planUserPrompt(data);
-      const res = await callNative('generate', {
-        baseUrl: state.settings.baseUrl, model: state.settings.model,
-        system: PLAN_SYSTEM, user: user, maxTokens: 1600
-      }, 90000);
-      if (res.ok) {
-        track = parsePlan(res.reply, data);
-        if (track) {
-          state.logs.unshift({
-            id: 'l' + (state.seq++), title: `学习脉络规划 · ${data.topic}`,
-            ts: Date.now(), model: res.model || state.settings.model, tokens: res.tokens || 0,
-            redacted: 0, preview: user
-          });
-          if (state.logs.length > 50) state.logs.length = 50;
-        }
-      }
+    await delay(380);
+    if (useLocal || !state.hasKey) {
+      clarify.plan = localPlan(data);
+      clarify.aiTried = false;
+      clarifyBusy = false;
+      clarify.step = 4;
+      renderClarify();
+      return;
     }
-    const usedAi = !!track;
-    if (!track) track = localPlan(data);
+    clarify.aiTried = true;
+    const out = await requestPlanApi(data);
+    clarify.plan = out.track || null;
+    clarify.error = out.error || '';
     clarifyBusy = false;
-    commitPlan(track, data, usedAi, aiTried);
+    clarify.step = 4;
+    renderClarify();
   }
 
   /* ---- 节点：预测 → 对照 → 复述 / 检查 ---- */
@@ -2413,7 +2812,7 @@
       </div>
       <div class="nd-block">
         <div class="nd-b-kicker"><b>② 对照脉络摘要</b><span>预测和讲解对照，修正理解</span></div>
-        ${n.revealed || done ? `<div class="nd-brief">${esc(n.brief || '')}</div>`
+        ${n.revealed || done ? `<div class="nd-brief">${esc(n.brief || '')}</div>${n.check ? `<div class="nd-check"><span class="cl-probe-tag">自测</span><p>${esc(n.check)}</p></div>` : ''}`
           : `<button class="btn btn-soft nd-reveal" data-node-reveal="1">${icon('eye')} 展开摘要，对照我的猜测</button>`}
       </div>
       <div class="nd-block">
@@ -2425,8 +2824,8 @@
           <button type="button" data-node-rate="partial">有点卡</button>
           <button type="button" data-node-rate="fail">还没懂</button>
         </div>
-        ${state.hasKey ? `<button class="btn btn-soft nd-ai-check" data-node-aicheck="1">${icon('spark')} 让 ${esc(pv.name)} 点评并沉淀知识</button>`
-          : `<p class="nd-tip">配置 API Key 后可以让 AI 点评你的复述；现在可直接用上面的自评。</p>`}`}
+        ${state.hasKey ? `<button class="btn btn-soft nd-ai-check" data-node-aicheck="1">${icon('spark')} 让阅卷人 Agent（${esc(pv.name)} / ${esc(agentModel('grader'))}）点评并沉淀知识</button>`
+          : `<p class="nd-tip">配置 API Key 后可由阅卷人 Agent 通过 API 点评复述；未配置时先用上面的自评。</p>`}`}
       </div>
       ${done ? `<div class="nd-done-note">${icon('check')} 这一步已完成 · 知识库已沉淀 ${kbN} 条</div>
         <div class="nd-block" style="padding-top:9px"><div class="nd-b-kicker" style="margin-bottom:0"><b>下一步去哪</b><span>点起始页「继续下一步」即可</span></div></div>` : ''}
@@ -2551,14 +2950,13 @@
       return;
     }
     const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
-    const system = '你是知栈 KnoStack 的费曼复述评审。根据节点标题与脉络摘要，评价学习者用自己的话复述得是否准确、完整。只输出一个 JSON 对象，不要 Markdown 代码块：{"verdict":"pass|partial|fail","feedback":"不超过60字的点评","proposition":"用一句命题总结这个节点（不超过40字）","pitfall":"一条常见易错点（不超过40字）"}。';
     const user = `节点：${n.title}\n脉络摘要：${n.brief || ''}\n我的猜测：${n.predict || '（未填写）'}\n我的复述：${n.explain}`;
     nodeBusy = true;
-    setStatus('#nodeExplainStatus', `正在调用 ${pv.name} / ${state.settings.model} 点评…`, '');
-    const res = await callNative('generate', {
-      baseUrl: state.settings.baseUrl, model: state.settings.model,
-      system: system, user: user, maxTokens: 520
-    }, 60000);
+    setStatus('#nodeExplainStatus', `正在调用 ${pv.name} / ${agentModel('grader')} · ${agentName('grader')} 点评…`, '');
+    const res = await callAgent('grader', user, {
+      system: agentSystem('grader') + agentRuntimeContext(),
+      timeout: 60000
+    });
     nodeBusy = false;
     if (!res.ok) {
       setStatus('#nodeExplainStatus', '点评失败：' + (res.error || '未知错误') + '（可先用下方自评）', 'err');
@@ -2569,12 +2967,7 @@
       setStatus('#nodeExplainStatus', 'AI 返回格式异常，请直接用下方自评', 'err');
       return;
     }
-    state.logs.unshift({
-      id: 'l' + (state.seq++), title: `费曼复述点评 · ${n.title}`,
-      ts: Date.now(), model: res.model || state.settings.model, tokens: res.tokens || 0,
-      redacted: 0, preview: user
-    });
-    if (state.logs.length > 50) state.logs.length = 50;
+    pushApiLog(`费曼复述点评 · ${n.title} · ${agentName('grader')}`, res.model || agentModel('grader'), res.tokens, user, 'grader');
     const label = parsed.verdict === 'pass' ? '讲清了' : parsed.verdict === 'partial' ? '还有点卡' : '还没懂';
     setStatus('#nodeExplainStatus', `${label} · ${parsed.feedback || '已记录'}`, parsed.verdict === 'pass' ? 'ok' : '');
     if (n.status === 'done') { save(); return; }
@@ -2652,19 +3045,26 @@
     if (!base) return;
     if (nodeBusy) return;
     let added = null;
+    let usedApi = false;
     if (state.hasKey) {
       const pv = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
-      const system = '你是知栈 KnoStack 的探索向导，借鉴 LearnHarness 的探索式学习：顺着已学节点延伸出 2 个值得继续探索的新节点。只输出一个 JSON 数组，不要 Markdown 代码块：[{"title":"节点标题(不超过14字)","brief":"60-100字脉络摘要","why":"为什么值得探索","minutes":12}]。全部用简体中文。';
-      const user = `学习主题：${t.topic}\n当前节点：${base.title}\n节点摘要：${base.brief || ''}\n目标：${GOAL_LABEL[t.goal] || ''}\n请给出 2 个延伸节点：一个向应用/进阶延伸，一个向边界/反例延伸。`;
+      const user = `学习主题：${t.topic}\n当前节点：${base.title}\n节点摘要：${base.brief || ''}\n目标：${GOAL_LABEL[t.goal] || ''}\n已有节点（不要重复）：${t.nodes.map(n => n.title).join('、')}\n请给出 2 个延伸节点：一个向应用/进阶延伸，一个向边界/反例延伸。`;
       nodeBusy = true;
-      if (state.track && nodeOpenId) { const b = $('#nodeExplainStatus'); if (b) { b.textContent = `正在用 ${pv.name} 延伸…`; b.className = 'status-line'; } }
-      const res = await callNative('generate', { baseUrl: state.settings.baseUrl, model: state.settings.model, system: system, user: user, maxTokens: 700 }, 60000);
+      if (state.track && nodeOpenId) { const b = $('#nodeExplainStatus'); if (b) { b.textContent = `正在用 ${pv.name} / ${agentName('researcher')} 延伸…`; b.className = 'status-line'; } }
+      const res = await callAgent('researcher', user, {
+        system: agentSystem('researcher') + agentRuntimeContext(),
+        timeout: 60000
+      });
       nodeBusy = false;
       if (res.ok) {
         added = parseExploreJson(res.reply);
         if (added) {
-          state.logs.unshift({ id: 'l' + (state.seq++), title: `延伸脉络节点 · ${base.title}`, ts: Date.now(), model: res.model || state.settings.model, tokens: res.tokens || 0, redacted: 0, preview: user });
-          if (state.logs.length > 50) state.logs.length = 50;
+          const titles = t.nodes.map(n => n.title);
+          added = added.filter(a => titles.indexOf(a.title) < 0).slice(0, 2);
+          if (added.length) {
+            usedApi = true;
+            pushApiLog(`延伸脉络节点 · ${base.title} · ${agentName('researcher')}`, res.model || agentModel('researcher'), res.tokens, user, 'researcher');
+          } else added = null;
         }
       }
     }
@@ -2684,7 +3084,7 @@
       const nid = 'n' + (t.nodes.length + 1 + i);
       t.nodes.push({
         id: nid, title: a.title, brief: a.brief, why: a.why, deps: [base.id], minutes: a.minutes,
-        stage: stageIdx, status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: state.hasKey ? 'ai' : 'local'
+        stage: stageIdx, status: 'todo', mastery: 0, predict: '', explain: '', revealed: false, origin: usedApi ? 'ai' : 'local'
       });
     });
     t.updatedAt = Date.now();
@@ -2832,6 +3232,8 @@
     /* ---- 澄清交互 ---- */
     if (t.closest('#clarifyBack')) { prevClarify(); return; }
     if (t.closest('#clarifyNext')) { nextClarify(); return; }
+    if (t.closest('#clarifyRegen')) { startGeneratePlan(); return; }
+    if (t.closest('#clarifyLocal')) { startGeneratePlan(true); return; }
     const clTopic = t.closest('[data-cl-topic]');
     if (clTopic) {
       syncClarify();
@@ -2887,6 +3289,19 @@
 
     const tabBtn = t.closest('[data-tab]');
     if (tabBtn) { goTo(tabBtn.dataset.tab); return; }
+
+    /* ---- Agent 工坊 ---- */
+    const agentPick = t.closest('[data-agent]');
+    if (agentPick) { agentSel = agentPick.dataset.agent; renderAgents(); return; }
+    if (t.closest('#agentSave')) { saveAgentConfig(false); return; }
+    if (t.closest('#agentReset')) {
+      if (state.agents) delete state.agents[agentSel];
+      save();
+      renderAgents();
+      showToast(`${agentName(agentSel)} 已恢复默认配置`);
+      return;
+    }
+    if (t.closest('#agentRun')) { runSelectedAgent(); return; }
 
     const openBtn = t.closest('[data-open]');
     if (openBtn) {
@@ -3156,20 +3571,6 @@
       const p = PROVIDERS[state.settings.provider] || PROVIDERS.custom;
       $$('#modelChips .model-chip').forEach(b => b.classList.toggle('active', b.getAttribute('data-model') === modelEl.value.trim()));
     });
-    const sw = $('#cloudChatSwitch');
-    if (sw) sw.addEventListener('click', function () {
-      const on = !sw.classList.contains('on');
-      sw.classList.toggle('on', on);
-      sw.setAttribute('aria-checked', String(on));
-      state.settings.cloudChat = on;
-      save();
-      if (on) {
-        if (!state.hasKey) showToast('已开启，但还没有保存 API Key，请填写后点「保存配置」');
-        else showToast('课堂将优先使用外部模型，失败自动回退本地');
-      } else {
-        showToast('已切回本地导师');
-      }
-    });
     const saveBtn = $('#btnSaveModel');
     if (saveBtn) saveBtn.addEventListener('click', function () { saveModelSettings(false); });
     const testBtn = $('#btnTestModel');
@@ -3178,10 +3579,7 @@
     if (clearBtn) clearBtn.addEventListener('click', function () {
       try { if (bridge && bridge.clearKey) bridge.clearKey(); else localStorage.removeItem(SECRET_FALLBACK); } catch (e) {}
       state.hasKey = false;
-      state.settings.cloudChat = false;
       save();
-      const sw2 = $('#cloudChatSwitch');
-      if (sw2) { sw2.classList.remove('on'); sw2.setAttribute('aria-checked', 'false'); }
       fillKeyHint();
       setStatus('#modelStatus', '已清除本机保存的 API Key', 'ok');
       showToast('已清除 API Key');

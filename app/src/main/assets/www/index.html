@@ -1147,6 +1147,49 @@ button.search em{margin-left:auto}
   .today-grid{gap:16px 30px}
 }
 
+/* ===== Agent 工坊（全部走外部 API） ===== */
+.agent-banner{display:flex;align-items:flex-start;gap:10px;border-radius:14px;padding:10px 12px;font-size:11px;line-height:1.5;margin:2px 0 10px}
+.agent-banner.ok{background:var(--green-soft);color:#1F5D4C}
+.agent-banner.warn{background:#FBF1E6;color:#8A5226}
+.agent-banner .ico{width:18px;height:18px;flex:none;margin-top:1px}
+.agent-banner b{display:block;font-size:12px}
+.agent-banner span{display:block;color:inherit;opacity:.82}
+.agent-banner .link-btn{margin-top:4px;padding:0;font-size:11px}
+.agent-pick{width:100%;background:none;border:0;border-bottom:1px solid rgba(28,35,30,.07);border-radius:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.agent-pick.active{background:var(--green-soft);border-radius:12px;border-bottom-color:transparent}
+.agent-pick-main{min-width:0}
+.agent-detail{border:1px solid rgba(28,35,30,.08);border-radius:16px;padding:12px;margin:6px 0 10px;background:var(--surface)}
+.agent-detail-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.agent-detail-head b{display:block;font-size:13px}
+.agent-detail-head span{display:block;font-size:10.5px;color:var(--ink-3);margin-top:1px}
+.agent-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.agent-budget{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.agent-detail .field{margin-top:10px}
+.agent-run-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.agent-run-actions .btn{flex:1 1 auto}
+.agent-run{font-size:11.5px;line-height:1.6;color:var(--ink-2);margin-top:8px}
+.agent-run b{display:block;font-size:11px;color:var(--ink-3);margin-bottom:4px}
+.agent-run pre{white-space:pre-wrap;word-break:break-word;background:var(--paper);border-radius:12px;padding:10px;font-size:11px;font-family:inherit;margin:0;max-height:180px;overflow:auto}
+
+/* ===== 学习脉络规划预览 ===== */
+.cl-plan-card{border:1px solid rgba(28,35,30,.09);border-radius:16px;padding:12px;margin:8px 0 10px;background:var(--paper)}
+.cl-plan-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cl-plan-head b{font-size:13px}
+.cl-plan-card>p{font-size:11.5px;line-height:1.65;color:var(--ink-2);margin:8px 0}
+.cl-plan-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.cl-plan-meta span{font-size:10px;background:var(--surface);border-radius:999px;padding:3px 8px;color:var(--ink-3)}
+.cl-plan-stages{display:flex;flex-direction:column;gap:8px}
+.cl-plan-stage>b{display:block;font-size:11px;color:var(--green)}
+.cl-plan-stage>div{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.cl-plan-node{display:flex;justify-content:space-between;gap:8px;font-size:11.2px;color:var(--ink-2)}
+.cl-plan-node small{color:var(--ink-3);font-size:10px;flex:none}
+.cl-preview-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.cl-plan-error{border:1px solid rgba(168,68,44,.18);background:#FBF1EC;border-radius:16px;padding:12px;font-size:11.5px;line-height:1.65;color:var(--ink-2)}
+.cl-plan-error>b{display:flex;align-items:center;gap:6px;color:#A8442C;font-size:12px}
+.cl-plan-error .ico{width:15px;height:15px}
+.nd-check{border-radius:14px;background:var(--paper);padding:10px 12px;margin-top:10px}
+.nd-check p{font-size:12px;line-height:1.65;margin:6px 0 0;color:var(--ink-2)}
+
 </style>
 </head>
 <body class="app-body">
@@ -1461,7 +1504,7 @@ button.search em{margin-left:auto}
                 <div class="class-pane" data-pane="visual">
                   <div class="vis-scroll">
                     <div class="vis-head">
-                      <div><span class="eyebrow">Visual Explainer</span><b>全概率公式：把一整块切成几刀</b></div>
+                      <div><span class="eyebrow">Visual Explainer</span><b id="visTitle">全概率公式：把一整块切成几刀</b></div>
                       <span class="pill pill-soft" id="visStepLabel">2 / 4</span>
                     </div>
                     <div class="vis-canvas">
@@ -1593,7 +1636,7 @@ button.search em{margin-left:auto}
                     <span class="shield-orb"><svg class="ico"><use href="#i-shield"/></svg></span>
                     <div>
                       <b id="apiCardTitle">外部模型：DeepSeek Flash</b>
-                      <span id="privacySub">尚未配置 API Key · 在设置中填入后即可使用课堂与 AI 生成</span>
+                      <span id="privacySub">尚未配置 API Key · Agent 工坊的 9 个 Agent 需要 API</span>
                     </div>
                   </div>
                   <div class="routing" id="routing">
@@ -1604,9 +1647,9 @@ button.search em{margin-left:auto}
                     </div>
                     <span class="route-link"><svg class="ico"><use href="#i-arrow-right"/></svg></span>
                     <div class="route-node route-cloud">
-                      <small>外部 API · 可选</small>
+                      <small>外部 API · Agent 运行</small>
                       <b id="routeCloud">DeepSeek Flash</b>
-                      <span>课堂 · AI 生成</span>
+                      <span>规划 · 课堂 · Agent</span>
                     </div>
                   </div>
                   <button class="audit-btn" data-open="settings">
@@ -1627,7 +1670,7 @@ button.search em{margin-left:auto}
                 <div class="list-card">
                   <button class="row-btn" data-open="agents">
                     <span class="row-ico"><svg class="ico"><use href="#i-bot"/></svg></span>
-                    <span class="row-main"><b>Agent 工坊</b><small>8 个智能体 · 可查看提示词、工具、花费与运行轨迹</small></span>
+                    <span class="row-main"><b>Agent 工坊</b><small>9 个 Agent · 全部通过外部 API 运行 · 可改提示词、模型与预算</small></span>
                     <svg class="ico"><use href="#i-chevron-right"/></svg>
                   </button>
                   <button class="row-btn" data-open="reminder">
@@ -1641,7 +1684,7 @@ button.search em{margin-left:auto}
                     <svg class="ico"><use href="#i-chevron-right"/></svg>
                   </button>
                 </div>
-                <p class="rev-tip" style="margin-top:14px">知栈 KnoStack · v1.4.0 · 起始页 · 学习脉络 · 知识库</p>
+                <p class="rev-tip" style="margin-top:14px">知栈 KnoStack · v1.5.0 · 起始页 · 学习脉络 · 知识库</p>
               </div>
             </section>
 
@@ -1650,7 +1693,7 @@ button.search em{margin-left:auto}
               <div class="ob-scroll">
                 <div class="ob-brand">
                   <span class="mark"><i></i><i></i><i></i></span>
-                  <b>知栈 KnoStack</b><small>ANDROID · v1.4.0</small>
+                  <b>知栈 KnoStack</b><small>ANDROID · v1.5.0</small>
                 </div>
                 <div class="ob-kicker">你的口袋私人学校</div>
                 <h1 class="ob-h1">把每一份资料，<br>变成一所会主动<br>教你的学校。</h1>
@@ -1658,11 +1701,11 @@ button.search em{margin-left:auto}
                 <div class="ob-feats">
                   <div class="ob-feat"><span class="ob-num">01</span><div><b>学习起始页：先探索，再生成脉络</b><span>说出想学的主题，3 个问题校准目标与范围，自动生成可延伸的学习路径。</span></div></div>
                   <div class="ob-feat"><span class="ob-num">02</span><div><b>边学边长大的知识库</b><span>每完成一步，命题、复述、易错点自动沉淀；三路资料汇入同一个资料库。</span></div></div>
-                  <div class="ob-feat"><span class="ob-num">03</span><div><b>外部 API 可选，默认 DeepSeek Flash</b><span>接入后可 AI 规划脉络、AI 生成讲义与课堂回答；也可切换其他兼容接口。</span></div></div>
+                  <div class="ob-feat"><span class="ob-num">03</span><div><b>Agent 全部走外部 API，默认 DeepSeek Flash</b><span>9 个 Agent（规划、课堂、点评、视觉讲解）通过兼容接口运行；未配置时仅显示内置示例。</span></div></div>
                 </div>
                 <div class="ob-privacy">
                   <svg class="ico"><use href="#i-spark"/></svg>
-                  <div><b>免登录 · 填入 API Key 即用</b><span>不配置也能用本地诊断、复习与图谱；接入 DeepSeek Flash 后解锁完整课堂与 AI 生成。</span></div>
+                  <div><b>免登录 · 填入 API Key 即用</b><span>不配置也能用诊断、复习与图谱；接入 DeepSeek Flash 后，Agent 工坊与脉络规划全部通过 API 运行。</span></div>
                 </div>
                 <button class="btn ob-primary" id="obStart">开始规划我的学习 <svg class="ico"><use href="#i-arrow-right"/></svg></button>
                 <button class="btn ob-ghost" id="obImport">先导入一份资料</button>
@@ -1733,9 +1776,9 @@ button.search em{margin-left:auto}
               </div>
               <div class="trace-grid">
                 <div class="trace-cell"><small>角色链</small><b>课堂导演 → 林老师</b></div>
-                <div class="trace-cell"><small>模型</small><b id="traceModel">本地 · 规则导师</b></div>
+                <div class="trace-cell"><small>模型</small><b id="traceModel">未配置 API Key</b></div>
                 <div class="trace-cell"><small>上下文</small><b id="traceCtx">3 个片段 · 1,840 tokens</b></div>
-                <div class="trace-cell"><small>工具</small><b id="traceTools">白板绘制 · 未联网</b></div>
+                <div class="trace-cell"><small>工具</small><b id="traceTools">未配置 API Key · 显示内置示例</b></div>
               </div>
               <div class="trace-list">
                 <div class="trace-item"><b>01 意图与模式 · 12 ms</b><span>课堂导演识别为「概念讲解 + 同伴追问」，选择 6 分钟圆桌脚本。</span></div>
@@ -1775,19 +1818,12 @@ button.search em{margin-left:auto}
             <div class="sheet-panel">
               <div class="grabber"></div>
               <div class="sheet-head">
-                <div><div class="eyebrow">Agent Workshop</div><h2>Agent 工坊</h2><p>每个智能体的提示词、模型、工具与预算都可以查看和改。</p></div>
+                <div><div class="eyebrow">Agent Workshop</div><h2>Agent 工坊</h2><p>9 个 Agent 全部通过外部 API 运行，不使用本地模型；点一个改提示词、模型与预算，或直接试运行。</p></div>
                 <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
               </div>
-              <div style="margin:2px 0 8px">
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-file"/></svg></span><div><b>诊断师</b><small>自适应出题 · 估计掌握度与置信区间</small></div><span class="pill pill-green">本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-bot"/></svg></span><div><b>苏格拉底导师</b><small>一次一问 · 3 级提示阶梯 · 费曼复述</small></div><span class="pill pill-green">本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-eye"/></svg></span><div><b>视觉讲解师</b><small>把概念转成图解 DSL 与分步白板</small></div><span class="pill pill-green">本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-class"/></svg></span><div><b>课堂导演 + 林老师</b><small>编排圆桌 · 控制轮次、预算与同伴角色</small></div><span class="pill pill-amber">云端/本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-layers"/></svg></span><div><b>卡片工匠</b><small>制卡、去重、质检；缺出处不入库</small></div><span class="pill pill-green">本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-search"/></svg></span><div><b>研究助理</b><small>拆解问题 · 检索资料 · 产出带引用的报告</small></div><span class="pill pill-amber">云端</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-clock"/></svg></span><div><b>复习教练</b><small>规则引擎 + 小模型：排今日路径与提醒文案</small></div><span class="pill pill-green">本地</span></div>
-                <div class="agent-row"><span class="agent-ico"><svg class="ico"><use href="#i-activity"/></svg></span><div><b>出题人 / 阅卷人</b><small>按蓝图组卷、量规评分，标注 AI 估分</small></div><span class="pill pill-amber">云端</span></div>
-              </div>
+              <div id="agentBanner"></div>
+              <div class="agent-detail" id="agentDetail"></div>
+              <div class="agent-list" id="agentList"></div>
               <div class="sheet-btns">
                 <button class="btn btn-soft" data-export="recipe">导出学习配方</button>
                 <button class="btn" data-open="trace">看最近一次运行</button>
@@ -1903,7 +1939,7 @@ button.search em{margin-left:auto}
             <div class="sheet-panel">
               <div class="grabber"></div>
               <div class="sheet-head">
-                <div><div class="eyebrow">Model &amp; Keys</div><h2>模型与接口</h2><p>知栈不内置任何密钥。填入自己的 API Key 即可接入 DeepSeek、OpenAI 或任意 OpenAI 兼容接口；不配置也能使用本地诊断、复习与图谱。</p></div>
+                <div><div class="eyebrow">Model &amp; Keys</div><h2>模型与接口</h2><p>知栈不内置任何密钥。填入自己的 API Key 后，Agent 工坊中的 9 个 Agent（规划、课堂、点评、视觉讲解等）都通过该接口运行；未配置时诊断、复习与图谱仍可离线使用。</p></div>
                 <button class="sheet-close" data-close aria-label="关闭"><svg class="ico"><use href="#i-x"/></svg></button>
               </div>
               <div class="field">
@@ -1930,10 +1966,7 @@ button.search em{margin-left:auto}
                 <div class="field-hint" id="keyHint">未保存 · 保存后由 Android Keystore 加密，仅存于本机</div>
                 <div class="field-hint" id="keyUrlHint"><a id="keyLink" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">去 DeepSeek 开放平台获取 API Key ↗</a></div>
               </div>
-              <div class="switch-row">
-                <div><b>课堂使用云端模型</b><small>开启后，圆桌与苏格拉底提问会调用上面的接口；失败自动回退本地导师</small></div>
-                <button class="switch" id="cloudChatSwitch" role="switch" aria-checked="false" aria-label="课堂使用云端模型"></button>
-              </div>
+              <div class="field-hint" id="agentApiNote">Agent 工坊的 9 个 Agent 全部通过上面的外部 API 运行，不使用本地模型；课堂与脉络规划在未配置 Key 或调用失败时只显示内置示例。</div>
               <div class="status-line" id="modelStatus"></div>
               <div class="sheet-btns" style="margin-top:10px">
                 <button class="btn btn-soft" id="btnTestModel">测试连接</button>
@@ -1996,7 +2029,7 @@ button.search em{margin-left:auto}
                 </button>
                 <button class="import-opt" data-export="recipe">
                   <span class="import-ico"><svg class="ico"><use href="#i-bot"/></svg></span>
-                  <div><b>导出学习配方</b><small>JSON · 8 个 Agent 的模型、工具与预算</small></div>
+                  <div><b>导出学习配方</b><small>JSON · 9 个 Agent 的 API 模型、提示词、工具与预算</small></div>
                   <svg class="ico"><use href="#i-chevron-right"/></svg>
                 </button>
                 <button class="import-opt" data-export="restore">

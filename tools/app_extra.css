@@ -489,3 +489,46 @@ button.search em{margin-left:auto}
   .map-wrap{width:350px;zoom:1.42}
   .today-grid{gap:16px 30px}
 }
+
+/* ===== Agent 工坊（全部走外部 API） ===== */
+.agent-banner{display:flex;align-items:flex-start;gap:10px;border-radius:14px;padding:10px 12px;font-size:11px;line-height:1.5;margin:2px 0 10px}
+.agent-banner.ok{background:var(--green-soft);color:#1F5D4C}
+.agent-banner.warn{background:#FBF1E6;color:#8A5226}
+.agent-banner .ico{width:18px;height:18px;flex:none;margin-top:1px}
+.agent-banner b{display:block;font-size:12px}
+.agent-banner span{display:block;color:inherit;opacity:.82}
+.agent-banner .link-btn{margin-top:4px;padding:0;font-size:11px}
+.agent-pick{width:100%;background:none;border:0;border-bottom:1px solid rgba(28,35,30,.07);border-radius:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.agent-pick.active{background:var(--green-soft);border-radius:12px;border-bottom-color:transparent}
+.agent-pick-main{min-width:0}
+.agent-detail{border:1px solid rgba(28,35,30,.08);border-radius:16px;padding:12px;margin:6px 0 10px;background:var(--surface)}
+.agent-detail-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.agent-detail-head b{display:block;font-size:13px}
+.agent-detail-head span{display:block;font-size:10.5px;color:var(--ink-3);margin-top:1px}
+.agent-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.agent-budget{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.agent-detail .field{margin-top:10px}
+.agent-run-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px}
+.agent-run-actions .btn{flex:1 1 auto}
+.agent-run{font-size:11.5px;line-height:1.6;color:var(--ink-2);margin-top:8px}
+.agent-run b{display:block;font-size:11px;color:var(--ink-3);margin-bottom:4px}
+.agent-run pre{white-space:pre-wrap;word-break:break-word;background:var(--paper);border-radius:12px;padding:10px;font-size:11px;font-family:inherit;margin:0;max-height:180px;overflow:auto}
+
+/* ===== 学习脉络规划预览 ===== */
+.cl-plan-card{border:1px solid rgba(28,35,30,.09);border-radius:16px;padding:12px;margin:8px 0 10px;background:var(--paper)}
+.cl-plan-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cl-plan-head b{font-size:13px}
+.cl-plan-card>p{font-size:11.5px;line-height:1.65;color:var(--ink-2);margin:8px 0}
+.cl-plan-meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.cl-plan-meta span{font-size:10px;background:var(--surface);border-radius:999px;padding:3px 8px;color:var(--ink-3)}
+.cl-plan-stages{display:flex;flex-direction:column;gap:8px}
+.cl-plan-stage>b{display:block;font-size:11px;color:var(--green)}
+.cl-plan-stage>div{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.cl-plan-node{display:flex;justify-content:space-between;gap:8px;font-size:11.2px;color:var(--ink-2)}
+.cl-plan-node small{color:var(--ink-3);font-size:10px;flex:none}
+.cl-preview-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.cl-plan-error{border:1px solid rgba(168,68,44,.18);background:#FBF1EC;border-radius:16px;padding:12px;font-size:11.5px;line-height:1.65;color:var(--ink-2)}
+.cl-plan-error>b{display:flex;align-items:center;gap:6px;color:#A8442C;font-size:12px}
+.cl-plan-error .ico{width:15px;height:15px}
+.nd-check{border-radius:14px;background:var(--paper);padding:10px 12px;margin-top:10px}
+.nd-check p{font-size:12px;line-height:1.65;margin:6px 0 0;color:var(--ink-2)}

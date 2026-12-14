@@ -199,7 +199,7 @@ public class KnoBridge {
             @Override public void run() {
                 JSONObject out = new JSONObject();
                 try {
-                    int mt = maxTokens <= 0 ? 900 : Math.min(maxTokens, 1600);
+                    int mt = maxTokens <= 0 ? 900 : Math.min(maxTokens, 4000);
                     JSONObject r = callModel(baseUrl, model, system, user, mt);
                     out.put("reqId", reqId);
                     out.put("ok", true);

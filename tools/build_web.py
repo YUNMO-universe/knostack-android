@@ -7,6 +7,13 @@ SRC = "/workspace/知栈-交互原型.html"
 OUT = os.path.join(ROOT, "app/src/main/assets/www/index.html")
 TOOLS = os.path.join(ROOT, "tools")
 
+# 仓库未携带桌面原型时，直接使用 app/src/main/assets/www 中已提交的页面，
+# 只同步 tools/app.js，避免构建脚本在干净克隆上直接失败。
+if not os.path.exists(SRC):
+    print("build_web: prototype not found at %s; keeping existing assets/www" % SRC)
+    shutil.copyfile(os.path.join(TOOLS, "app.js"), os.path.join(os.path.dirname(OUT), "app.js"))
+    sys.exit(0)
+
 html = open(SRC, encoding="utf-8").read()
 
 def must_replace(s, old, new, count=1, label=""):
@@ -144,14 +151,14 @@ inner = must_replace(inner, 'data-toast="学习教练：每日 20:30 提醒 · �
 inner = must_replace(inner, '<span class="row-main"><b>学习教练与节奏</b><small>每日 20:30 提醒 · 最多 2 次 · 可开免打扰</small></span>', '<span class="row-main"><b>学习教练与节奏</b><small id="reminderSub">每日 20:30 提醒 · 仅本机通知</small></span>', label="reminderSub")
 inner = must_replace(inner, 'data-toast="导出：Markdown / PDF / PPTX / Anki 包（原型）"', 'data-open="export"', label="exportRow")
 inner = must_replace(inner, '<span class="row-main"><b>导出与备份</b><small>Markdown、PDF、PPTX、Anki 包；数据随时可带走</small></span>', '<span class="row-main"><b>导出与备份</b><small>学习报告、数据备份、学习配方与恢复</small></span>', label="exportSub")
-inner = must_replace(inner, '知栈 KnoStack · v1.0 设计原型 · 本地优先', '知栈 KnoStack · v1.4.0 · 起始页 · 学习脉络 · 知识库', label="version")
+inner = must_replace(inner, '知栈 KnoStack · v1.0 设计原型 · 本地优先', '知栈 KnoStack · v1.5.0 · 起始页 · 学习脉络 · 知识库', label="version")
 inner = must_replace(inner, '<div class="privacy-head">', '<div class="privacy-head">', label="noop")
 inner = must_replace(inner, '<b>你自己的 API</b>', '<b id="routeCloud">DeepSeek Flash</b>', label="routeCloud")
 inner = must_replace(inner, 'API Key 存入 Android Keystore；数据库可选 SQLCipher 加密；备份默认排除学习资料。', 'API Key 存入 Android Keystore；支持 DeepSeek、OpenAI 与自定义兼容接口；备份默认排除学习资料。', label="privacyFoot")
 inner = must_replace(inner, '你的资料只保存在这台手机；通知、云 API 与模型下载都可以稍后再开。', '你的资料只保存在这台手机；需要更强回答时，可自行接入 DeepSeek Flash 等外部 API。', label="obPrivacy")
 
 # 9. 首启
-inner = must_replace(inner, '<b>知栈 KnoStack</b><small>ANDROID</small>', '<b>知栈 KnoStack</b><small>ANDROID · v1.4.0</small>', label="obBrand")
+inner = must_replace(inner, '<b>知栈 KnoStack</b><small>ANDROID</small>', '<b>知栈 KnoStack</b><small>ANDROID · v1.5.0</small>', label="obBrand")
 ob_a = inner.index('<button class="btn ob-primary"')
 ob_b = inner.index('</div>\n            </section>\n\n          </div><!-- /app -->', ob_a)
 ob_btns = '''<button class="btn ob-primary" id="obStart">开始规划我的学习 <svg class="ico"><use href="#i-arrow-right"/></svg></button>
@@ -167,9 +174,9 @@ inner = must_replace(inner, 'data-toast="粘贴网页链接，只抓正文（原
 inner = must_replace(inner, 'data-toast="知栈已出现在系统分享面板（原型）"', 'data-open="sharein"', label="importShare")
 
 # 11. 白盒
-inner = must_replace(inner, '<small>模型</small><b>本地 · Qwen3-4B</b>', '<small>模型</small><b id="traceModel">本地 · 规则导师</b>', label="traceModel")
+inner = must_replace(inner, '<small>模型</small><b>本地 · Qwen3-4B</b>', '<small>模型</small><b id="traceModel">未配置 API Key</b>', label="traceModel")
 inner = must_replace(inner, '<small>上下文</small><b>3 个片段 · 1,840 tokens</b>', '<small>上下文</small><b id="traceCtx">3 个片段 · 1,840 tokens</b>', label="traceCtx")
-inner = must_replace(inner, '<small>工具</small><b>白板绘制 · 未联网</b>', '<small>工具</small><b id="traceTools">白板绘制 · 未联网</b>', label="traceTools")
+inner = must_replace(inner, '<small>工具</small><b>白板绘制 · 未联网</b>', '<small>工具</small><b id="traceTools">未配置 API Key · 显示内置示例</b>', label="traceTools")
 
 # 12. 云端记录
 inner = re.sub(r'<div class="log-list">.*?</div>\s*<div class="trace-guard"', '<div class="log-list" id="logList"></div>\n              <div class="trace-guard"', inner, count=1, flags=re.S)
@@ -178,6 +185,19 @@ inner = must_replace(inner, 'data-toast="已清空云端调用记录（原型）
 # 13. Agent 工坊导出
 inner = must_replace(inner, '<button class="btn btn-soft" data-toast="已导出学习配方 .json（原型）">导出学习配方</button>', '<button class="btn btn-soft" data-export="recipe">导出学习配方</button>', label="recipe")
 
+# 13b. Agent 工坊：静态列表改为动态 API 配置面板
+agent_rows_start = inner.index('<div style="margin:2px 0 8px">')
+agent_rows_end = inner.index('<div class="sheet-btns">', agent_rows_start)
+agent_panel = '''<div id="agentBanner"></div>
+              <div class="agent-detail" id="agentDetail"></div>
+              <div class="agent-list" id="agentList"></div>
+              '''
+inner = inner[:agent_rows_start] + agent_panel + inner[agent_rows_end:]
+inner = must_replace(inner, '<div><div class="eyebrow">Agent Workshop</div><h2>Agent 工坊</h2><p>每个智能体的提示词、模型、工具与预算都可以查看和改。</p></div>',
+                     '<div><div class="eyebrow">Agent Workshop</div><h2>Agent 工坊</h2><p>9 个 Agent 全部通过外部 API 运行，不使用本地模型；点一个改提示词、模型与预算，或直接试运行。</p></div>', label="agentHead")
+inner = must_replace(inner, '<span class="row-main"><b>Agent 工坊</b><small>8 个智能体 · 可查看提示词、工具、花费与运行轨迹</small></span>',
+                     '<span class="row-main"><b>Agent 工坊</b><small>9 个 Agent · 全部通过外部 API 运行 · 可改提示词、模型与预算</small></span>', label="agentRow")
+inner = must_replace(inner, '<b>全概率公式：把一整块切成几刀</b>', '<b id="visTitle">全概率公式：把一整块切成几刀</b>', label="visTitle")
 
 # 14. 「我的」页：隐私卡改为外部 API 卡（降低隐私门槛，突出 DeepSeek Flash）
 me_start = inner.index('<div class="sec-label">隐私与模型')
@@ -188,7 +208,7 @@ api_card = """<div class="sec-label">外部 API 与模型 <span>DeepSeek Flash</
                     <span class="shield-orb"><svg class="ico"><use href="#i-shield"/></svg></span>
                     <div>
                       <b id="apiCardTitle">外部模型：DeepSeek Flash</b>
-                      <span id="privacySub">尚未配置 API Key · 在设置中填入后即可使用课堂与 AI 生成</span>
+                      <span id="privacySub">尚未配置 API Key · Agent 工坊的 9 个 Agent 需要 API</span>
                     </div>
                   </div>
                   <div class="routing" id="routing">
@@ -199,9 +219,9 @@ api_card = """<div class="sec-label">外部 API 与模型 <span>DeepSeek Flash</
                     </div>
                     <span class="route-link"><svg class="ico"><use href="#i-arrow-right"/></svg></span>
                     <div class="route-node route-cloud">
-                      <small>外部 API · 可选</small>
+                      <small>外部 API · Agent 运行</small>
                       <b id="routeCloud">DeepSeek Flash</b>
-                      <span>课堂 · AI 生成</span>
+                      <span>规划 · 课堂 · Agent</span>
                     </div>
                   </div>
                   <button class="audit-btn" data-open="settings">
@@ -228,7 +248,7 @@ ob_feats = [
     ('<div class="ob-feat"><span class="ob-num">02</span><div><b>本地优先，不上传也能学</b><span>端侧模型处理日常任务；要用云端时，先脱敏、先给你看。</span></div></div>',
      '<div class="ob-feat"><span class="ob-num">02</span><div><b>边学边长大的知识库</b><span>每完成一步，命题、复述、易错点自动沉淀；三路资料汇入同一个资料库。</span></div></div>'),
     ('<div class="ob-feat"><span class="ob-num">03</span><div><b>白盒 Agent，而不是黑箱</b><span>每个回答用了什么片段、什么模型、花了多少，都能展开看。</span></div></div>',
-     '<div class="ob-feat"><span class="ob-num">03</span><div><b>外部 API 可选，默认 DeepSeek Flash</b><span>接入后可 AI 规划脉络、AI 生成讲义与课堂回答；也可切换其他兼容接口。</span></div></div>')
+     '<div class="ob-feat"><span class="ob-num">03</span><div><b>Agent 全部走外部 API，默认 DeepSeek Flash</b><span>9 个 Agent（规划、课堂、点评、视觉讲解）通过兼容接口运行；未配置时仅显示内置示例。</span></div></div>')
 ]
 for old_f, new_f in ob_feats:
     inner = must_replace(inner, old_f, new_f, label="obFeat")
@@ -236,7 +256,7 @@ ob_p_start = inner.index('<div class="ob-privacy">')
 ob_p_end = inner.index('<button class="btn ob-primary"', ob_p_start)
 ob_p = """<div class="ob-privacy">
                   <svg class="ico"><use href="#i-spark"/></svg>
-                  <div><b>免登录 · 填入 API Key 即用</b><span>不配置也能用本地诊断、复习与图谱；接入 DeepSeek Flash 后解锁完整课堂与 AI 生成。</span></div>
+                  <div><b>免登录 · 填入 API Key 即用</b><span>不配置也能用诊断、复习与图谱；接入 DeepSeek Flash 后，Agent 工坊与脉络规划全部通过 API 运行。</span></div>
                 </div>
                 """
 inner = inner[:ob_p_start] + ob_p + inner[ob_p_end:]
