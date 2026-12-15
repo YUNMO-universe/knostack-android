@@ -151,14 +151,14 @@ inner = must_replace(inner, 'data-toast="学习教练：每日 20:30 提醒 · �
 inner = must_replace(inner, '<span class="row-main"><b>学习教练与节奏</b><small>每日 20:30 提醒 · 最多 2 次 · 可开免打扰</small></span>', '<span class="row-main"><b>学习教练与节奏</b><small id="reminderSub">每日 20:30 提醒 · 仅本机通知</small></span>', label="reminderSub")
 inner = must_replace(inner, 'data-toast="导出：Markdown / PDF / PPTX / Anki 包（原型）"', 'data-open="export"', label="exportRow")
 inner = must_replace(inner, '<span class="row-main"><b>导出与备份</b><small>Markdown、PDF、PPTX、Anki 包；数据随时可带走</small></span>', '<span class="row-main"><b>导出与备份</b><small>学习报告、数据备份、学习配方与恢复</small></span>', label="exportSub")
-inner = must_replace(inner, '知栈 KnoStack · v1.0 设计原型 · 本地优先', '知栈 KnoStack · v1.7.0 · 起始页 · 学习脉络 · 知识库', label="version")
+inner = must_replace(inner, '知栈 KnoStack · v1.0 设计原型 · 本地优先', '知栈 KnoStack · v1.8.0 · 起始页 · 学习脉络 · 知识库', label="version")
 inner = must_replace(inner, '<div class="privacy-head">', '<div class="privacy-head">', label="noop")
 inner = must_replace(inner, '<b>你自己的 API</b>', '<b id="routeCloud">DeepSeek Flash</b>', label="routeCloud")
 inner = must_replace(inner, 'API Key 存入 Android Keystore；数据库可选 SQLCipher 加密；备份默认排除学习资料。', 'API Key 存入 Android Keystore；支持 DeepSeek、OpenAI 与自定义兼容接口；备份默认排除学习资料。', label="privacyFoot")
 inner = must_replace(inner, '你的资料只保存在这台手机；通知、云 API 与模型下载都可以稍后再开。', '你的资料只保存在这台手机；需要更强回答时，可自行接入 DeepSeek Flash 等外部 API。', label="obPrivacy")
 
 # 9. 首启
-inner = must_replace(inner, '<b>知栈 KnoStack</b><small>ANDROID</small>', '<b>知栈 KnoStack</b><small>ANDROID · v1.7.0</small>', label="obBrand")
+inner = must_replace(inner, '<b>知栈 KnoStack</b><small>ANDROID</small>', '<b>知栈 KnoStack</b><small>ANDROID · v1.8.0</small>', label="obBrand")
 ob_a = inner.index('<button class="btn ob-primary"')
 ob_b = inner.index('</div>\n            </section>\n\n          </div><!-- /app -->', ob_a)
 ob_btns = '''<button class="btn ob-primary" id="obStart">开始规划我的学习 <svg class="ico"><use href="#i-arrow-right"/></svg></button>
