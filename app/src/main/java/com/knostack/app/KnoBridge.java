@@ -162,6 +162,7 @@ public class KnoBridge {
                     out.put("reply", r.optString("reply"));
                     out.put("tokens", r.optInt("tokens"));
                     out.put("model", r.optString("model"));
+                    out.put("finishReason", r.optString("finishReason"));
                     out.put("ms", System.currentTimeMillis() - t0);
                 } catch (Exception e) {
                     putError(out, reqId, e);
@@ -184,6 +185,7 @@ public class KnoBridge {
                     out.put("reply", r.optString("reply"));
                     out.put("tokens", r.optInt("tokens"));
                     out.put("model", r.optString("model"));
+                    out.put("finishReason", r.optString("finishReason"));
                 } catch (Exception e) {
                     putError(out, reqId, e);
                 }
@@ -206,6 +208,7 @@ public class KnoBridge {
                     out.put("reply", r.optString("reply"));
                     out.put("tokens", r.optInt("tokens"));
                     out.put("model", r.optString("model"));
+                    out.put("finishReason", r.optString("finishReason"));
                 } catch (Exception e) {
                     putError(out, reqId, e);
                 }
@@ -349,6 +352,7 @@ public class KnoBridge {
         out.put("reply", content);
         out.put("tokens", tokens);
         out.put("model", usedModel);
+        out.put("finishReason", c0.optString("finish_reason", ""));
         return out;
     }
 

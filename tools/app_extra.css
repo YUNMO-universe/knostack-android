@@ -532,3 +532,10 @@ button.search em{margin-left:auto}
 .cl-plan-error .ico{width:15px;height:15px}
 .nd-check{border-radius:14px;background:var(--paper);padding:10px 12px;margin-top:10px}
 .nd-check p{font-size:12px;line-height:1.65;margin:6px 0 0;color:var(--ink-2)}
+.nd-check .nd-textarea{margin-top:8px}
+.nd-check-btn{margin-top:8px;width:100%;justify-content:center}
+.nd-check-answer{margin-top:8px;padding:9px 10px;border-radius:12px;background:var(--surface);border:1px solid rgba(28,35,30,.08)}
+.nd-check-answer b{display:block;font-size:10.5px;color:var(--green)}
+.nd-check-answer p{font-size:12px;line-height:1.65;margin:5px 0 0;color:var(--ink-2)}
+.nd-check-answer small{display:block;font-size:10.5px;color:var(--ink-3);margin-top:5px}
+.class-top-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
