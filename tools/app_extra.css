@@ -539,3 +539,12 @@ button.search em{margin-left:auto}
 .nd-check-answer p{font-size:12px;line-height:1.65;margin:5px 0 0;color:var(--ink-2)}
 .nd-check-answer small{display:block;font-size:10.5px;color:var(--ink-3);margin-top:5px}
 .class-top-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+.src-del{flex:none;align-self:flex-start;width:28px;height:28px;padding:0;border:0;border-radius:9px;background:var(--paper);color:var(--ink-3);display:grid;place-items:center;cursor:pointer;margin-top:-1px}
+.src-del .ico{width:13px;height:13px}
+.src-del.armed,.arch-del.armed{background:#F9E4DC;color:#A8442C;box-shadow:0 0 0 2px rgba(168,68,44,.12)}
+.arch-row{display:flex;align-items:stretch;gap:6px}
+.arch-row .arch-item{flex:1;min-width:0}
+.arch-del{flex:none;width:34px;border:1px solid rgba(28,35,30,.06);border-radius:16px;background:var(--surface);color:var(--ink-3);display:grid;place-items:center;cursor:pointer;padding:0}
+.arch-del .ico{width:14px;height:14px}
+.hero-link.danger{color:#FFD6C8}
+.hero-link.armed{color:#FFB4A0;text-decoration:none}

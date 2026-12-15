@@ -602,6 +602,25 @@
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
   }
 
+  let armedDeleteBtn = null;
+  function armDeleteConfirm(btn, label) {
+    if (!btn) return false;
+    if (btn.dataset.armed === '1') return true;
+    if (armedDeleteBtn && armedDeleteBtn !== btn) {
+      armedDeleteBtn.dataset.armed = '0';
+      armedDeleteBtn.classList.remove('armed');
+    }
+    armedDeleteBtn = btn;
+    btn.dataset.armed = '1';
+    btn.classList.add('armed');
+    showToast(`再点一次确认删除${label ? '「' + label + '」' : ''}`);
+    clearTimeout(btn._armTimer);
+    btn._armTimer = setTimeout(() => {
+      if (btn.isConnected) { btn.dataset.armed = '0'; btn.classList.remove('armed'); }
+    }, 6000);
+    return false;
+  }
+
   function closeSheets() { $$('.sheet.open').forEach(s => s.classList.remove('open')); }
 
   let afterOpenSheet = null;
@@ -916,10 +935,15 @@
         <span class="d-type">${TYPE_LABEL[s.type] || 'DOC'}</span>
         <div class="d-main"><b>${esc(s.title)}</b><span>${esc(sub)}</span></div>
         <span class="d-pct">${pct}%</span>
+        ${sourceDelBtn(s)}
       </div>
       <div class="progress"><i style="width:${pct}%"></i></div>
       <div class="d-stages">${stageHTML}<span style="margin-left:auto;color:var(--green)">可先学习</span></div>
     </div>`;
+  }
+
+  function sourceDelBtn(s) {
+    return `<button type="button" class="src-del" data-delete-source="${esc(s.id)}" title="删除资料" aria-label="删除资料 ${esc(s.title)}">${icon('x')}</button>`;
   }
 
   function sourceHTML(s) {
@@ -934,6 +958,7 @@
           <div class="source-foot" style="margin-top:6px"><span>先花 3 分钟诊断，跳过已会章节</span></div>
         </div>
         <button class="source-cta" data-diag-source="${s.id}">开始诊断</button>
+        ${sourceDelBtn(s)}
       </div>`;
     }
     if (s.state === 'digesting') {
@@ -946,6 +971,7 @@
           <div class="source-bar"><i style="width:${pct}%;background:#D9943F"></i></div>
           <div class="source-foot"><span>本机消化 ${pct}%</span><span class="go">可先学习 ${icon('chevron-right')}</span></div>
         </div>
+        ${sourceDelBtn(s)}
       </div>`;
     }
     const pill = s.state === 'learning' ? '<span class="pill pill-amber">学习中</span>' : '<span class="pill pill-green">已消化</span>';
@@ -958,6 +984,7 @@
         <div class="source-bar"><i style="width:${clamp(s.mastery, 0, 100)}%${s.mastery < 50 ? ';background:#C85A3F' : ''}"></i></div>
         <div class="source-foot"><span>掌握 ${s.mastery}%</span>${footLeft}<span class="go">${s.target === 'map' ? '看图谱' : '继续课堂'} ${icon('chevron-right')}</span></div>
       </div>
+      ${sourceDelBtn(s)}
     </div>`;
   }
 
@@ -994,6 +1021,25 @@
     if (listEl) listEl.innerHTML = visible.map(sourceHTML).join('');
     const emptyEl = $('#libEmpty');
     if (emptyEl) emptyEl.hidden = visible.length > 0 || digesting.length > 0;
+  }
+
+  function deleteSource(id) {
+    const idx = state.sources.findIndex(s => s.id === id);
+    if (idx < 0) return;
+    const s = state.sources[idx];
+    const linked = state.knowledge.filter(k => k.sourceId === id).length;
+    state.sources.splice(idx, 1);
+    if (Array.isArray(state.knowledge)) state.knowledge = state.knowledge.filter(k => k.sourceId !== id);
+    const clearNodeSource = track => {
+      if (!track || !Array.isArray(track.nodes)) return;
+      track.nodes.forEach(n => { if (n.sourceId === id) n.sourceId = ''; });
+    };
+    clearNodeSource(state.track);
+    (state.tracks || []).forEach(clearNodeSource);
+    save();
+    ensureDigestTimer();
+    renderLibrary();
+    showToast(`已删除资料《${s.title}》${linked ? '及 ' + linked + ' 条关联资料沉淀' : ''}`);
   }
 
   function openSource(id) {
@@ -1992,7 +2038,7 @@
     L.push(`- 错题本：${state.mistakes.length} 张卡片`);
     L.push('');
     L.push('---');
-    L.push('由知栈 KnoStack v1.6.0 生成。');
+    L.push('由知栈 KnoStack v1.7.0 生成。');
     return L.join('\n');
   }
 
@@ -2233,6 +2279,27 @@
       nodes: track.nodes.filter(n => clamp(Number(n.stage) || 0, 0, stages.length - 1) === i)
     })).filter(g => g.nodes.length);
   }
+  function deleteTrack(id, active) {
+    if (active) {
+      if (!state.track || state.track.id !== id) return;
+      const topic = state.track.topic;
+      state.track = null;
+      state.activeNodeId = null;
+      nodeOpenId = null;
+      nodeCtxId = null;
+      save();
+      renderStart();
+      showToast(`已删除脉络「${topic}」`);
+      return;
+    }
+    const idx = state.tracks.findIndex(t => t.id === id);
+    if (idx < 0) return;
+    const topic = state.tracks[idx].topic;
+    state.tracks.splice(idx, 1);
+    save();
+    renderStart();
+    showToast(`已删除脉络「${topic}」`);
+  }
   function kbStats() {
     const out = { concept: 0, proposition: 0, pitfall: 0, source: 0, qa: 0, total: state.knowledge.length };
     state.knowledge.forEach(k => { if (out[k.kind] != null) out[k.kind]++; });
@@ -2338,10 +2405,13 @@
           <div class="section-head"><h3>之前的脉络</h3><span>${arch.length} 条</span></div>
           <div class="arch-list">${arch.map(a => {
             const s = trackStats(a);
-            return `<button class="arch-item" data-resume-track="${esc(a.id)}">
-              <span class="arch-main"><b>${esc(a.topic)}</b><small>${esc(GOAL_LABEL[a.goal] || '')} · 已完成 ${s.done} / ${s.total} 步</small></span>
-              ${icon('chevron-right')}
-            </button>`;
+            return `<div class="arch-row">
+              <button class="arch-item" data-resume-track="${esc(a.id)}">
+                <span class="arch-main"><b>${esc(a.topic)}</b><small>${esc(GOAL_LABEL[a.goal] || '')} · 已完成 ${s.done} / ${s.total} 步</small></span>
+                ${icon('chevron-right')}
+              </button>
+              <button type="button" class="arch-del" data-delete-track="${esc(a.id)}" title="删除脉络" aria-label="删除脉络 ${esc(a.topic)}">${icon('x')}</button>
+            </div>`;
           }).join('')}</div>
         </div>` : ''}
       </div>
@@ -2387,6 +2457,7 @@
         ${next ? `<button class="btn btn-light" data-node-open="${esc(next.id)}">${st.done ? '继续下一步' : '开始第一步'} ${icon('arrow-right')}</button>`
           : `<button class="btn btn-light" data-node-explore="1">已走完脉络 · 延伸探索 ${icon('spark')}</button>`}
         <button class="hero-link" data-track-reset="1">换个方向</button>
+        <button class="hero-link danger" data-delete-track="${esc(track.id)}" data-delete-active="1">删除脉络</button>
       </div>
     </div>
     <div class="path-meta">
@@ -3329,6 +3400,23 @@
       const topic = ((inp && inp.value) || '').trim();
       if (!topic) { showToast('先写下想学的主题，或点一个推荐主题'); if (inp) inp.focus(); return; }
       openClarify(topic);
+      return;
+    }
+    const delSourceBtn = t.closest('[data-delete-source]');
+    if (delSourceBtn) {
+      const id = delSourceBtn.dataset.deleteSource;
+      const src = state.sources.find(s => s.id === id);
+      if (!armDeleteConfirm(delSourceBtn, src ? src.title : '')) return;
+      deleteSource(id);
+      return;
+    }
+    const delTrackBtn = t.closest('[data-delete-track]');
+    if (delTrackBtn) {
+      const id = delTrackBtn.dataset.deleteTrack;
+      const active = delTrackBtn.dataset.deleteActive === '1';
+      const tr = active ? state.track : (state.tracks || []).find(x => x.id === id);
+      if (!armDeleteConfirm(delTrackBtn, tr ? tr.topic : '')) return;
+      deleteTrack(id, active);
       return;
     }
     if (t.closest('[data-track-reset]')) {
